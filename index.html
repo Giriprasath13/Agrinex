@@ -654,6 +654,12 @@
 .product-img .image-fallback{display:grid!important;position:absolute;inset:0;z-index:0;align-content:center;justify-items:center;color:#477653;background:radial-gradient(circle at 50% 35%,#fff 0,#f4f8f4 58%,#e8f1e9 100%);font-size:76px}
 .product-img>img{position:relative;z-index:1;width:100%;height:100%;object-fit:cover;display:block}
 </style>
+
+<style id="agrinex-global-language-style">
+.site-language-select{height:41px;min-width:84px;padding:0 9px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#26382d;font-size:11px;font-weight:850;cursor:pointer}
+.site-language-select:focus{outline:3px solid #b9e1c4;outline-offset:2px}
+@media(max-width:760px){.site-language-select{height:38px;min-width:78px;padding:0 6px;font-size:10px}.header-actions{gap:5px}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -664,7 +670,7 @@
       <div class="brand" onclick="showPage('home')"><div class="brand-mark">🌾</div><div><strong>AgriNex</strong><small id="brandTag">Farm → Family</small></div></div>
       <nav class="desktop-nav" aria-label="Primary"><button data-page="home" onclick="showPage('home')">🏠 Home</button><button data-page="marketplace" onclick="showPage('marketplace')">🛍️ Marketplace</button><button data-page="categories" onclick="showPage('categories')">Categories</button><button data-page="orders" onclick="showPage('orders')">📦 Orders</button><button data-page="farmers" onclick="showPage('farmers')">👨‍🌾 Farmers</button><button data-page="bulkMarketplace" onclick="showPage('bulkMarketplace')">📦 Bulk orders</button><button data-page="ai" onclick="showPage('ai')">🤖 AI Assistant</button><button data-page="supplychain" onclick="showPage('supplychain')">🚚 Supply Chain</button><button data-page="farmer" onclick="showPage('farmer')">🌱 Sell</button><button data-page="inventory" onclick="showPage('inventory')">📋 Inventory</button></nav>
       <div class="searchbox"><input id="globalSearch" list="searchSuggestions" aria-label="Search" autocomplete="off" placeholder="Search tomatoes, rice, organic, nearby farmers..." oninput="updateSearchSuggestions();showSearchSuggestions()" onfocus="updateSearchSuggestions();showSearchSuggestions()" onkeydown="if(event.key==='Enter')globalSearch()" onblur="setTimeout(hideSearchSuggestions,150)"><datalist id="searchSuggestions"></datalist><div class="search-suggest" id="searchSuggest"></div><button onclick="globalSearch()">⌕</button></div>
-      <div class="header-actions"><span class="location-chip" id="locationChip">📍 Coimbatore</span><span class="profile-chip" id="profileChip"></span><button class="iconbtn profile-btn" aria-label="Profile" onclick="openModal('loginModal')">👤</button><button class="iconbtn" aria-label="Notifications" onclick="showPage('notifications')">🔔<span class="badge" id="noteBadge">3</span></button><button class="iconbtn" id="wishlistHeaderButton" aria-label="Open wishlist" title="Open wishlist" onclick="showPage('wishlist')">❤️<span class="badge" id="wishBadge">0</span></button><button class="iconbtn" aria-label="Cart" onclick="showPage('cart')">🛒<span class="badge" id="cartBadge">0</span></button></div>
+      <div class="header-actions"><select id="siteLanguageSelect" class="site-language-select" aria-label="Website language" onchange="setAgriNexLanguage(this.value)"><option value="en">English</option><option value="ta">தமிழ்</option></select><span class="location-chip" id="locationChip">📍 Coimbatore</span><span class="profile-chip" id="profileChip"></span><button class="iconbtn profile-btn" aria-label="Profile" onclick="openModal('loginModal')">👤</button><button class="iconbtn" aria-label="Notifications" onclick="showPage('notifications')">🔔<span class="badge" id="noteBadge">3</span></button><button class="iconbtn" id="wishlistHeaderButton" aria-label="Open wishlist" title="Open wishlist" onclick="showPage('wishlist')">❤️<span class="badge" id="wishBadge">0</span></button><button class="iconbtn" aria-label="Cart" onclick="showPage('cart')">🛒<span class="badge" id="cartBadge">0</span></button></div>
     </div>
   </header>
   <div class="quick-menubar" aria-label="Shopping shortcuts"><div class="quick-menubar-inner"><button data-page="categories" onclick="showPage('categories')">📚 Categories</button><button onclick="setCategory('Vegetables')">🥬 Vegetables</button><button onclick="setCategory('Fruits')">🍎 Fruits</button><button onclick="setCategory('Dairy')">🥛 Dairy</button><button onclick="setCategory('Grains')">🌾 Grains</button><button onclick="setCategory('Liquids')">🫗 Liquids</button><button onclick="showPage('marketplace');applySmartRecommendation()">✨ Best picks</button><button onclick="showPage('marketplace');nearMe()">📍 Near me</button><button onclick="openSmartBasket()">🧺 Smart basket</button></div></div>
@@ -2481,7 +2487,7 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   window.ffFarmerOrders=[];
   window.ffFarmerSummary=null;
   window.ffFarmerEarnings=[];
-  let farmerLanguage=localStorage.getItem('ff_farmer_language')||'en';
+  let farmerLanguage=localStorage.getItem('ff_site_language')||localStorage.getItem('ff_farmer_language')||'en';
   const DRAFT_KEY='agrinex_farmer_offline_drafts_v1';
 
   function productMap(p){
@@ -2564,9 +2570,10 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
       currentUser.preferredLanguage=profile.preferred_language||'en';
       currentUser.farmName=profile.farm_name||'';
       storage.set('ff_user',currentUser);
-      if(profile.preferred_language){
-        farmerLanguage=profile.preferred_language;
+      if(profile.preferred_language&&!localStorage.getItem('ff_site_language')){
+        farmerLanguage=String(profile.preferred_language).toLowerCase().startsWith('ta')?'ta':'en';
         localStorage.setItem('ff_farmer_language',farmerLanguage);
+        localStorage.setItem('ff_site_language',farmerLanguage);
       }
       renderFarmer();renderInventory();renderFarmerOrdersTable();applyFarmerLanguage();
     }catch(e){
@@ -3525,7 +3532,32 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
     'Delivery city':'விநியோக நகரம்','Delivery pincode':'விநியோக அஞ்சல் குறியீடு',
     'Additional details':'கூடுதல் விவரங்கள்','Post a bulk requirement':'மொத்தத் தேவையைப் பதிவிடுங்கள்',
     'Post requirement':'தேவையைப் பதிவிடுங்கள்','Open buyer requests':'வாங்குபவர்களின் திறந்த கோரிக்கைகள்',
-    'Make an offer':'விலை முன்மொழிவை அனுப்புங்கள்','View farmer offers':'விவசாயிகளின் முன்மொழிவுகளைப் பாருங்கள்'
+    'Make an offer':'விலை முன்மொழிவை அனுப்புங்கள்','View farmer offers':'விவசாயிகளின் முன்மொழிவுகளைப் பாருங்கள்',
+    '🏠 Home':'🏠 முகப்பு','🛍️ Marketplace':'🛍️ சந்தை','📦 Orders':'📦 ஆர்டர்கள்',
+    '👨‍🌾 Farmers':'👨‍🌾 விவசாயிகள்','📦 Bulk orders':'📦 மொத்த ஆர்டர்கள்',
+    '🤖 AI Assistant':'🤖 AI உதவியாளர்','🚚 Supply Chain':'🚚 விநியோகச் சங்கிலி',
+    '🌱 Sell':'🌱 விற்க','📋 Inventory':'📋 இருப்பு',
+    'Farm → Family':'பண்ணையிலிருந்து குடும்பத்திற்கு',
+    'Search':'தேடல்','Welcome to AgriNex':'AgriNex-க்கு வரவேற்கிறோம்',
+    'Shop fresh. Support farmers. Save more.':'புதிய விளைபொருட்களை வாங்குங்கள். விவசாயிகளை ஆதரியுங்கள். அதிகம் சேமியுங்கள்.',
+    'Fresh food. Fairer prices. Closer to home.':'புதிய உணவு. நியாயமான விலை. உங்கள் வீட்டிற்கு அருகில்.',
+    'View all':'அனைத்தையும் பார்க்க','View details':'விவரங்களைப் பார்க்க',
+    'Add to cart':'கூடையில் சேர்','Details':'விவரங்கள்','Fresh today':'இன்று புதியது',
+    'Sort by':'வரிசைப்படுத்து','Recommended':'பரிந்துரைக்கப்படுவது',
+    'Highest rating':'அதிக மதிப்பீடு','Fastest delivery':'விரைவான விநியோகம்',
+    'Lowest price':'குறைந்த விலை','Highest price':'அதிக விலை',
+    'Search products':'பொருட்களைத் தேடுங்கள்','No products found':'பொருட்கள் எதுவும் கிடைக்கவில்லை',
+    'Continue shopping':'தொடர்ந்து வாங்குங்கள்','Remove':'நீக்கு','Quantity':'அளவு',
+    'Subtotal':'துணைத் தொகை','Delivery':'விநியோகம்','Total':'மொத்தம்',
+    'Checkout':'செலுத்தி முடிக்கவும்','Continue':'தொடரவும்','Confirm order':'ஆர்டரை உறுதிப்படுத்து',
+    'My Orders':'எனது ஆர்டர்கள்','Your wishlist is empty':'உங்கள் விருப்பப் பட்டியல் காலியாக உள்ளது',
+    'Your cart is empty':'உங்கள் கூடை காலியாக உள்ளது','Sign out':'வெளியேறு',
+    'Create account':'கணக்கை உருவாக்கு','Password':'கடவுச்சொல்','Phone number':'தொலைபேசி எண்',
+    'Enter your name':'உங்கள் பெயரை உள்ளிடுங்கள்','Enter mobile number':'கைபேசி எண்ணை உள்ளிடுங்கள்',
+    'My products':'எனது பொருட்கள்','Save changes':'மாற்றங்களைச் சேமி',
+    'Delete':'நீக்கு','Edit':'திருத்து','Submit':'சமர்ப்பி','Close':'மூடு',
+    'Help center':'உதவி மையம்','Contact us':'எங்களைத் தொடர்புகொள்ளுங்கள்',
+    'Language':'மொழி'
   });
   const originalTextNodes=new WeakMap();
   const originalAttributes=new WeakMap();
@@ -3534,30 +3566,39 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
     if(translatingPage||!document.body)return;
     translatingPage=true;
     try{
-      const translationRoot=document.querySelector('.page.active')||document.body;
-      const walker=document.createTreeWalker(translationRoot,NodeFilter.SHOW_TEXT);
-      let node;
-      while((node=walker.nextNode())){
-        if(!originalTextNodes.has(node))originalTextNodes.set(node,node.nodeValue);
-        const original=originalTextNodes.get(node)||'';
-        const trimmed=original.trim();
-        if(!trimmed)continue;
-        const translated=farmerLanguage==='ta'?(sharedTamil[trimmed]||trimmed):trimmed;
-        const leading=original.match(/^\\s*/)?.[0]||'';
-        const trailing=original.match(/\\s*$/)?.[0]||'';
-        const desired=leading+translated+trailing;
-        if(node.nodeValue!==desired)node.nodeValue=desired;
-      }
-      translationRoot.querySelectorAll('[placeholder],[aria-label],[title]').forEach(el=>{
-        let saved=originalAttributes.get(el);
-        if(!saved){saved={};originalAttributes.set(el,saved);}
-        for(const attr of ['placeholder','aria-label','title']){
-          if(!el.hasAttribute(attr))continue;
-          if(!(attr in saved))saved[attr]=el.getAttribute(attr);
-          const original=saved[attr];
-          el.setAttribute(attr,farmerLanguage==='ta'?(sharedTamil[original]||original):original);
+      // Translate the active page plus shared app chrome, mobile navigation and open dialogs.
+      const translationRoots=[
+        document.querySelector('.header'),
+        document.querySelector('.page.active'),
+        document.querySelector('.footer'),
+        document.getElementById('mobileMenu'),
+        ...document.querySelectorAll('.overlay.show,.auth-portal.show,.ff-drawer.show')
+      ].filter(Boolean);
+      for(const translationRoot of new Set(translationRoots)){
+        const walker=document.createTreeWalker(translationRoot,NodeFilter.SHOW_TEXT);
+        let node;
+        while((node=walker.nextNode())){
+          if(!originalTextNodes.has(node))originalTextNodes.set(node,node.nodeValue);
+          const original=originalTextNodes.get(node)||'';
+          const trimmed=original.trim();
+          if(!trimmed)continue;
+          const translated=farmerLanguage==='ta'?(sharedTamil[trimmed]||trimmed):trimmed;
+          const leading=original.match(/^\\s*/)?.[0]||'';
+          const trailing=original.match(/\\s*$/)?.[0]||'';
+          const desired=leading+translated+trailing;
+          if(node.nodeValue!==desired)node.nodeValue=desired;
         }
-      });
+        translationRoot.querySelectorAll('[placeholder],[aria-label],[title]').forEach(el=>{
+          let saved=originalAttributes.get(el);
+          if(!saved){saved={};originalAttributes.set(el,saved);}
+          for(const attr of ['placeholder','aria-label','title']){
+            if(!el.hasAttribute(attr))continue;
+            if(!(attr in saved))saved[attr]=el.getAttribute(attr);
+            const original=saved[attr];
+            el.setAttribute(attr,farmerLanguage==='ta'?(sharedTamil[original]||original):original);
+          }
+        });
+      }
       document.documentElement.lang=farmerLanguage==='ta'?'ta':'en';
       if($('farmerLangToggle'))$('farmerLangToggle').textContent=farmerLanguage==='ta'?'English':'தமிழ்';
     }finally{translatingPage=false;}
@@ -3565,16 +3606,24 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   window.applyFarmerLanguage=function(){
     translateFarmerText();
     translateSharedPage();
+    const siteSelect=$('siteLanguageSelect');
+    if(siteSelect)siteSelect.value=farmerLanguage==='ta'?'ta':'en';
   };
-  window.toggleFarmerLanguage=async function(){
-    farmerLanguage=farmerLanguage==='ta'?'en':'ta';
+  window.setAgriNexLanguage=function(language){
+    farmerLanguage=String(language||'en').toLowerCase().startsWith('ta')?'ta':'en';
+    localStorage.setItem('ff_site_language',farmerLanguage);
     localStorage.setItem('ff_farmer_language',farmerLanguage);
     window.applyFarmerLanguage();
+    toast(farmerLanguage==='ta'?'தமிழ் மொழி தேர்ந்தெடுக்கப்பட்டது':'English selected');
+    return farmerLanguage;
+  };
+  window.toggleFarmerLanguage=async function(){
+    const next=farmerLanguage==='ta'?'en':'ta';
+    window.setAgriNexLanguage(next);
     if(token()){
       try{await api()('/api/profile',{method:'PATCH',body:JSON.stringify({preferred_language:farmerLanguage})});}
       catch(e){toast('Language changed on this device. Server preference could not be saved.');return;}
     }
-    toast(farmerLanguage==='ta'?'தமிழ் மொழி தேர்ந்தெடுக்கப்பட்டது':'English selected');
   };
   if(document.body){
     // Do not observe the entire document: frequent UI updates would repeatedly rescan every page.
@@ -3582,6 +3631,8 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
     document.addEventListener('DOMContentLoaded',window.applyFarmerLanguage);
     window.addEventListener('load',window.applyFarmerLanguage);
   }
+  // Translate newly opened dialogs or newly rendered action feedback while Tamil is selected.
+  document.addEventListener('click',()=>queueMicrotask(()=>{if(farmerLanguage==='ta')window.applyFarmerLanguage()}),true);
 
   const previousShowPageIntegrations=window.showPage;
   window.showPage=function(id){
