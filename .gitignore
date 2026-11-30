@@ -6,3 +6,11 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .vercel/
+
+# Supabase local CLI state and credentials
+.supabase/
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+supabase/.env.*
+!supabase/.env.example
