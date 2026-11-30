@@ -660,6 +660,83 @@
 .site-language-select:focus{outline:3px solid #b9e1c4;outline-offset:2px}
 @media(max-width:760px){.site-language-select{height:38px;min-width:78px;padding:0 6px;font-size:10px}.header-actions{gap:5px}}
 </style>
+
+<style id="farmer-dashboard-clean-ui">
+#farmer.farmer-dashboard{max-width:1280px;margin:0 auto;padding:clamp(14px,2.4vw,30px) clamp(12px,2vw,24px) 48px;background:linear-gradient(180deg,#f6fbf7 0,#fff 360px);}
+#farmer .farmer-welcome{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:22px;padding:clamp(22px,3.5vw,38px);margin:0 0 18px;overflow:hidden;border-radius:26px;background:linear-gradient(125deg,#103e25 0%,#17683b 65%,#43885b 100%);color:#fff;box-shadow:0 16px 38px rgba(18,70,38,.15);}
+#farmer .farmer-welcome-copy{position:relative;z-index:2;max-width:640px;}
+#farmer .farmer-kicker{display:inline-flex;align-items:center;padding:7px 11px;border:1px solid rgba(255,255,255,.22);border-radius:999px;background:rgba(255,255,255,.12);font-size:10px;font-weight:900;letter-spacing:.7px;color:#e5f6e8;}
+#farmer .farmer-welcome h1{margin:13px 0 8px;font-size:clamp(27px,3.2vw,39px);line-height:1.1;letter-spacing:-.8px;color:#fff;}
+#farmer .farmer-welcome p{max-width:570px;color:#e0eee4;font-size:14px;line-height:1.65;}
+#farmer .farmer-welcome-status{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:8px 11px;border-radius:10px;background:rgba(255,255,255,.12);color:#f4fff5;font-size:11px;font-weight:800;}
+#farmer .farmer-status-dot{width:8px;height:8px;border-radius:50%;background:#a7e8b4;box-shadow:0 0 0 4px rgba(167,232,180,.16);}
+#farmer .farmer-top-actions{position:relative;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:8px;max-width:410px;}
+#farmer .farmer-top-actions .btn{min-height:43px;padding:11px 14px;font-size:11px;white-space:nowrap;}
+#farmer .farmer-welcome-art{position:absolute;z-index:1;right:24%;bottom:-23px;font-size:clamp(46px,7vw,86px);opacity:.14;letter-spacing:8px;pointer-events:none;}
+#farmer #farmerStatusPanel{margin:0 0 14px;}
+#farmer .farmer-status-card{align-items:center;padding:15px 18px;border-radius:16px;background:#f0f8f1;border-color:#d7eadb;}
+#farmer .farmer-status-card strong{font-size:14px;color:#16482b;}
+#farmer .farmer-status-card p{font-size:12px;line-height:1.6;color:#52665a;}
+#farmer .farmer-status-card .status-pill{font-size:10px;letter-spacing:.4px;padding:7px 10px;}
+#farmer .farmer-earnings-panel{margin:0 0 16px;padding:17px 19px;border-radius:17px;border:1px solid #dce9df;background:#fff;box-shadow:0 4px 15px rgba(23,61,36,.04);}
+#farmer .farmer-earnings-panel h3{font-size:16px;color:#1b3223;}
+#farmer .farmer-earnings-panel .small{font-size:11px;line-height:1.5;color:#718076;}
+#farmer .farmer-earnings-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+#farmer .farmer-earnings-stat{padding:14px;border-radius:13px;background:#f5faf6;border:1px solid #e7f0e9;}
+#farmer .farmer-earnings-stat span{font-size:10px;color:#65796a;}
+#farmer .farmer-earnings-stat strong{font-size:21px;color:#146b38;}
+#farmer .farmer-earnings-note{font-size:10px;color:#7a6a4b;line-height:1.5;}
+#farmer .farmer-stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 20px;}
+#farmer .farmer-stat-card{position:relative;display:flex;flex-direction:column;gap:5px;min-width:0;padding:17px 18px;border:1px solid #e1eae3;border-radius:17px;background:#fff;box-shadow:0 5px 18px rgba(21,57,34,.045);}
+#farmer .farmer-stat-card.farmer-stat-sales{background:linear-gradient(145deg,#f0f9f1,#fff);border-color:#d7eadb;}
+#farmer .farmer-stat-icon{font-size:22px;margin-bottom:2px;}
+#farmer .farmer-stat-label{font-size:11px;font-weight:850;color:#596b5e;}
+#farmer .farmer-stat-card strong{font-size:clamp(22px,2.5vw,29px);line-height:1.15;letter-spacing:-.5px;color:#143e26;font-variant-numeric:tabular-nums;}
+#farmer .farmer-stat-card small{font-size:10px;line-height:1.45;color:#87948a;}
+#farmer .farmer-quick-panel,#farmer .farmer-content-card,#farmer .farmer-orders-section{padding:19px;border:1px solid #e1eae3;border-radius:19px;background:#fff;box-shadow:0 5px 18px rgba(21,57,34,.045);}
+#farmer .farmer-quick-panel{margin-bottom:17px;}
+#farmer .farmer-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;}
+#farmer .farmer-section-heading h2{font-size:18px;line-height:1.25;color:#1b3323;letter-spacing:-.2px;}
+#farmer .farmer-section-heading h3{font-size:15px;color:#1b3323;}
+#farmer .farmer-section-heading p{margin-top:4px;font-size:11px;line-height:1.5;color:#7a887e;}
+#farmer .farmer-text-button{border:0;background:none;color:#17683b;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;}
+#farmer .farmer-action-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;}
+#farmer .farmer-action-card{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:17px;text-align:left;border:1px solid #e0eae2;border-radius:16px;background:#fbfdfb;color:#20362a;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;}
+#farmer .farmer-action-card:hover{transform:translateY(-3px);border-color:#b9d9c1;box-shadow:0 10px 25px rgba(21,87,45,.09);}
+#farmer .farmer-action-card.farmer-action-primary{background:linear-gradient(150deg,#edf8ef,#fff);border-color:#cfe5d4;}
+#farmer .farmer-action-icon{width:43px;height:43px;display:grid;place-items:center;border-radius:13px;background:#e9f5eb;font-size:23px;}
+#farmer .farmer-action-title{font-size:14px;font-weight:900;color:#1d3626;}
+#farmer .farmer-action-desc{min-height:35px;font-size:10px;line-height:1.55;color:#718076;}
+#farmer .farmer-action-link{display:flex;align-items:center;gap:7px;margin-top:3px;color:#17683b;font-size:10px;font-weight:900;}
+#farmer .farmer-quick-foot{display:flex;align-items:center;gap:13px;flex-wrap:wrap;margin-top:14px;padding-top:13px;border-top:1px solid #edf2ee;color:#758279;font-size:10px;}
+#farmer .farmer-quick-foot button{border:0;background:none;color:#17683b;font-size:10px;font-weight:850;cursor:pointer;}
+#farmer .farmer-content-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:14px;margin-bottom:18px;}
+#farmer .farmer-content-card{min-width:0;}
+#farmer .farmer-mini-icon{font-size:21px;}
+#farmer .farmer-sales-card .chart{min-height:210px;}
+#farmer .farmer-alerts-card .alertbox{margin-top:8px;padding:12px;border-radius:12px;font-size:11px;line-height:1.5;}
+#farmer .farmer-alerts-card .api-note{font-size:11px;line-height:1.55;}
+#farmer .farmer-card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px;}
+#farmer .farmer-orders-section{margin:0 0 18px;}
+#farmer .farmer-orders-section .section-head{margin:0 0 12px;}
+#farmer .farmer-orders-table{border-radius:13px;box-shadow:none;}
+#farmer .farmer-orders-table .table th,#farmer .farmer-orders-table .table td{padding:13px 12px;font-size:11px;}
+#farmer .farmer-more-tools{margin-top:15px;border:1px solid #e1eae3;border-radius:17px;background:#fbfdfb;overflow:hidden;}
+#farmer .farmer-more-tools summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;cursor:pointer;list-style:none;color:#244330;font-size:13px;font-weight:900;}
+#farmer .farmer-more-tools summary::-webkit-details-marker{display:none;}
+#farmer .farmer-more-tools summary:after{content:'＋';display:grid;place-items:center;width:27px;height:27px;flex:none;border-radius:9px;background:#eaf5ec;color:#17683b;font-size:17px;}
+#farmer .farmer-more-tools[open] summary:after{content:'−';}
+#farmer .farmer-more-tools summary small{margin-left:auto;color:#89958c;font-size:10px;font-weight:600;}
+#farmer .farmer-more-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:12px;padding:0 14px 14px;}
+#farmer .farmer-more-grid>.card{min-width:0;margin:0;padding:16px;border-radius:14px;}
+#farmer .farmer-more-grid .farmer-section-heading{margin-bottom:10px;}
+#farmer .farmer-more-grid .farmer-insight-controls label{min-width:100%;font-size:10px;}
+#farmer .farmer-more-grid .api-note{font-size:10px;line-height:1.5;}
+#farmer .farmer-hidden-metrics{display:none!important;}
+@media(max-width:1050px){#farmer .farmer-welcome{grid-template-columns:1fr;align-items:start;}#farmer .farmer-top-actions{justify-content:flex-start;max-width:none;}#farmer .farmer-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));}#farmer .farmer-action-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:760px){#farmer.farmer-dashboard{padding:14px 12px 86px;}#farmer .farmer-welcome{padding:22px 18px;border-radius:20px;gap:15px;}#farmer .farmer-welcome-art{right:5%;bottom:65px;font-size:55px;}#farmer .farmer-top-actions{display:grid;grid-template-columns:1fr 1fr;width:100%;}#farmer .farmer-top-actions .btn{width:100%;white-space:normal;}#farmer .farmer-status-card{align-items:flex-start;flex-direction:column;}#farmer .farmer-earnings-grid{grid-template-columns:1fr;}#farmer .farmer-content-grid,#farmer .farmer-more-grid{grid-template-columns:1fr;}#farmer .farmer-section-heading{align-items:flex-start;}#farmer .farmer-quick-panel,#farmer .farmer-content-card,#farmer .farmer-orders-section{padding:15px;}#farmer .farmer-quick-foot{align-items:flex-start;flex-direction:column;gap:9px;}#farmer .farmer-orders-table .table{min-width:700px;}#farmer .farmer-more-tools summary{flex-wrap:wrap;}#farmer .farmer-more-tools summary small{order:3;width:100%;margin-left:0;}}
+@media(max-width:430px){#farmer .farmer-stats-grid{gap:8px;}#farmer .farmer-stat-card{padding:13px;}#farmer .farmer-action-grid{grid-template-columns:1fr;}#farmer .farmer-action-desc{min-height:0;}#farmer .farmer-top-actions{grid-template-columns:1fr;}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -2704,24 +2781,25 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
       renderFarmer();renderInventory();renderFarmerOrdersTable();applyFarmerLanguage();
     }catch(e){
       const panel=$('farmerStatusPanel');
-      if(panel)panel.innerHTML='<div class="farmer-status-card pending"><div><strong>Dashboard could not sync</strong><p>'+esc(e.message||'Check your connection and try again.')+'</p></div></div>';
+      if(panel)panel.innerHTML='<div class="farmer-status-card pending"><div><strong>Farm details could not load</strong><p>Your session may have expired, or the connection may be unavailable. Please sign in again or refresh the page.</p></div></div>';
     }
   }
   window.loadFarmerDashboard=loadFarmerDashboard;
 
   function renderFarmerStatus(){
     const panel=$('farmerStatusPanel');if(!panel)return;
-    const status=currentUser?.farmerStatus||'pending';
+    const status=String(currentUser?.farmerStatus||'pending').toLowerCase();
     const data={
-      pending:['pending','Application under review','Your farm details have been saved. An AgriNex administrator must review your farmer profile before active listings and buyer order actions unlock. You can prepare local drafts meanwhile.'],
-      approved:['approved','Farmer account approved','Your account is approved. You can publish produce, manage inventory, submit bulk offers and process buyer orders.'],
-      rejected:['rejected','More information required','Your application needs attention. Update the farm details and submit them again for review.']
-    }[status]||['pending','Verification status unavailable','Refresh your profile to check the latest status.'];
+      pending:['pending','Farm details are being checked','You can prepare your products now. Selling to customers will be available after your farmer account is approved.'],
+      approved:['approved','Your farmer account is ready','You can add products, update stock and manage customer orders.'],
+      rejected:['rejected','A few farm details need attention','Please update your farm information and submit it again.']
+    }[status]||['pending','Farm account status unavailable','Refresh your dashboard or sign in again to check your account.'];
     panel.innerHTML='<div class="farmer-status-card '+data[0]+'"><div><strong>'+esc(data[1])+'</strong><p>'+esc(data[2])+'</p></div><span class="status-pill">'+esc(status.replace('_',' ').toUpperCase())+'</span></div>';
   }
 
   window.renderFarmer=function(){
     renderFarmerStatus();
+    const status=String(currentUser?.farmerStatus||'pending').toLowerCase();
     const summary=window.ffFarmerSummary;
     const ready=Boolean(summary);
     const revenue=ready?Number(summary.completed_order_value||0):null;
@@ -3484,7 +3562,7 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
       host.innerHTML='<b>Verified wholesale observations · INR/kg</b>'+data.observations.map(x=>
         '<div style="padding:9px 0;border-bottom:1px solid #e5ece6"><b>'+esc(x.market)+', '+esc(x.district)+'</b><br><span class="small">Arrival date: '+esc(x.arrival_date)+' · Modal ₹'+money(x.modal_price_per_kg).replace('₹','')+'/kg · Range ₹'+money(x.min_price_per_kg).replace('₹','')+'–'+money(x.max_price_per_kg).replace('₹','')+'</span><br><a href="'+esc(x.source_url)+'" target="_blank" rel="noopener">View source: '+esc(x.source)+'</a></div>'
       ).join('')+'<p class="small" style="margin-top:8px">'+esc(data.suggestion)+'</p>';
-    }catch(e){if(host)host.textContent=e.message||'Could not load market observations.';}
+    }catch(e){if(host)host.textContent='Market prices are not available right now. Please try again later or sign in again.';}
   };
 
   window.loadFarmerDemandSignals=async function(){
@@ -3499,7 +3577,7 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
       host.innerHTML='<b>Your own AgriNex order history</b><p class="small">This is internal marketplace demand, not city-wide or mandi demand.</p>'+data.signals.map(x=>
         '<div style="padding:6px 0;border-bottom:1px solid #e5ece6">'+esc(x.product_name)+': '+esc(x.delivered_quantity)+' '+esc(x.unit)+' delivered · '+esc(x.ordered_quantity)+' '+esc(x.unit)+' ordered · '+esc(x.cancelled_quantity)+' '+esc(x.unit)+' cancelled</div>'
       ).join('');
-    }catch(e){if(host)host.textContent=e.message||'Could not load AgriNex order history.';}
+    }catch(e){if(host)host.textContent='Your sales history could not be loaded right now. Please try again later or sign in again.';}
   };
 
   window.loadFarmerPayoutReadiness=async function(){
@@ -3508,7 +3586,7 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
     try{
       const data=await api()('/api/farmer/payout-readiness');
       if(host)host.textContent=data.eligible_count+' delivered item(s), ₹'+Number(data.eligible_amount_inr||0).toLocaleString('en-IN')+' eligible for manual settlement review. Automatic transfers are disabled. '+data.message;
-    }catch(e){if(host)host.textContent=e.message||'Could not check settlement readiness.';}
+    }catch(e){if(host)host.textContent='Payment details could not be loaded right now. Please try again later or sign in again.';}
   };
 
   window.syncDailyMandiPrices=async function(){
