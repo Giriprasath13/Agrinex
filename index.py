@@ -16,7 +16,6 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -24,8 +23,6 @@ PHONE_COUNTRY_CODE = os.getenv("PHONE_COUNTRY_CODE", "+91").strip()
 SUPABASE_TIMEOUT = httpx.Timeout(12.0, connect=5.0)
 
 app = FastAPI(title="AgriNex Authentication API", version="1.0.0")
-# Serve locally stored product photos from the same AgriNex origin.
-app.mount("/assets", StaticFiles(directory=BASE_DIR / "assets"), name="assets")
 
 allowed_origins = [
     item.strip()
