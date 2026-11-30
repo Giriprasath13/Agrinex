@@ -815,19 +815,148 @@
       <div id="bulkRequestsList" class="bulk-request-grid"><div class="card empty">Sign in to view available bulk requests.</div></div>
     </section>
 
-    <section class="page" id="farmer"><div class="section-head"><div><h2>Farmer dashboard</h2><p>Manage harvest, inventory, buyer orders and actual earnings.</p></div><div class="farmer-top-actions"><button class="btn btn-light" id="farmerLangToggle" onclick="toggleFarmerLanguage()">தமிழ்</button><button class="btn btn-primary" onclick="openVoiceSell()">🎤 Sell by voice</button><button class="btn btn-primary" onclick="openModal('productModal')">＋ Add product</button><button class="btn btn-soft" onclick="openModal('farmerModal')">🧑‍🌾 Farm details</button></div></div><div id="farmerStatusPanel"></div>
-      <div class="card farmer-market-insights" id="farmerMarketDataPanel">
-        <div class="section-head"><div><h3>Verified market prices and your sales demand</h3><p>Market observations are sourced and dated. AgriNex order history is not the same as total local market demand.</p></div></div>
-        <div class="farmer-insight-controls"><label>Produce name<input id="farmerInsightCommodity" maxlength="100" placeholder="e.g. Tomato"></label><label>District (optional)<input id="farmerInsightDistrict" maxlength="100" placeholder="Your farm district"></label><button class="btn btn-primary" onclick="loadFarmerEvidence()">Check verified data</button><button class="btn btn-light" onclick="loadFarmerDemandSignals()">My AgriNex demand</button></div>
-        <div id="farmerEvidenceResult" class="api-note" aria-live="polite">No price guidance is generated until verified mandi observations are imported by an authorised administrator.</div>
-        <div id="farmerDemandResult" class="api-note" aria-live="polite">Your own order history will be summarised separately from external market data.</div>
+    <section class="page farmer-dashboard" id="farmer">
+  <div class="farmer-welcome">
+    <div class="farmer-welcome-copy">
+      <span class="farmer-kicker">🌾 YOUR FARM SPACE</span>
+      <h1>Welcome to your farm</h1>
+      <p>Add your produce, look after orders and keep track of your sales — all in one place.</p>
+      <div class="farmer-welcome-status"><span class="farmer-status-dot"></span><span id="apiHealth">Farm information</span></div>
+    </div>
+    <div class="farmer-top-actions">
+      <button class="btn btn-light" id="farmerLangToggle" onclick="toggleFarmerLanguage()">தமிழ்</button>
+      <button class="btn btn-primary" onclick="openModal('productModal')">＋ Add produce</button>
+      <button class="btn btn-soft" onclick="openVoiceSell()">🎤 Sell by voice</button>
+      <button class="btn btn-soft" onclick="openModal('farmerModal')">🧑‍🌾 Farm details</button>
+    </div>
+    <div class="farmer-welcome-art" aria-hidden="true">🥬 🌾 🍅</div>
+  </div>
+
+  <div id="farmerStatusPanel"></div>
+  <div id="farmerEarningsPanel" class="farmer-earnings-panel"></div>
+
+  <div class="farmer-stats-grid">
+    <article class="farmer-stat-card farmer-stat-sales">
+      <span class="farmer-stat-icon">💰</span>
+      <span class="farmer-stat-label">Sales completed</span>
+      <strong id="farmerRevenue">₹—</strong>
+      <small>From completed orders</small>
+    </article>
+    <article class="farmer-stat-card">
+      <span class="farmer-stat-icon">🥬</span>
+      <span class="farmer-stat-label">Products for sale</span>
+      <strong id="farmerSold">—</strong>
+      <small>Your active listings</small>
+    </article>
+    <article class="farmer-stat-card">
+      <span class="farmer-stat-icon">📦</span>
+      <span class="farmer-stat-label">Orders to handle</span>
+      <strong id="farmerPending">—</strong>
+      <small>Orders needing your attention</small>
+    </article>
+    <article class="farmer-stat-card">
+      <span class="farmer-stat-icon">🪙</span>
+      <span class="farmer-stat-label">Estimated to receive</span>
+      <strong id="farmerWallet">₹—</strong>
+      <small>Estimate from order records</small>
+    </article>
+  </div>
+
+  <section class="farmer-quick-panel">
+    <div class="farmer-section-heading">
+      <div><h2>What would you like to do?</h2><p>Choose an action to get started.</p></div>
+      <button class="farmer-text-button" onclick="showPage('inventory')">See all my products →</button>
+    </div>
+    <div class="farmer-action-grid">
+      <button class="farmer-action-card farmer-action-primary" onclick="openModal('productModal')">
+        <span class="farmer-action-icon">🥬</span>
+        <span class="farmer-action-title">Add produce</span>
+        <span class="farmer-action-desc">Add a product, price and available quantity.</span>
+        <span class="farmer-action-link">Add a product <b>→</b></span>
+      </button>
+      <button class="farmer-action-card" onclick="openVoiceSell()">
+        <span class="farmer-action-icon">🎤</span>
+        <span class="farmer-action-title">Sell by voice</span>
+        <span class="farmer-action-desc">Tell us what you harvested instead of typing.</span>
+        <span class="farmer-action-link">Start speaking <b>→</b></span>
+      </button>
+      <button class="farmer-action-card" onclick="openCameraSell()">
+        <span class="farmer-action-icon">📷</span>
+        <span class="farmer-action-title">Add a product photo</span>
+        <span class="farmer-action-desc">Take a photo or choose one from your device.</span>
+        <span class="farmer-action-link">Take a photo <b>→</b></span>
+      </button>
+      <button class="farmer-action-card" onclick="showPage('inventory')">
+        <span class="farmer-action-icon">🧺</span>
+        <span class="farmer-action-title">My products</span>
+        <span class="farmer-action-desc">Check prices and update available stock.</span>
+        <span class="farmer-action-link">Manage products <b>→</b></span>
+      </button>
+    </div>
+    <div class="farmer-quick-foot">
+      <span>🔊 Need help reading your dashboard?</span>
+      <button type="button" onclick="speakFarmerSummary()">Hear my farm summary</button>
+      <button type="button" onclick="syncFarmerOfflineDrafts()">↻ Sync saved drafts</button>
+    </div>
+  </section>
+
+  <div class="farmer-content-grid">
+    <section class="farmer-content-card farmer-sales-card">
+      <div class="farmer-section-heading">
+        <div><h2>Sales this week</h2><p>A simple look at your recent sales.</p></div>
+        <span class="farmer-mini-icon">📈</span>
       </div>
-      <div class="card farmer-payout-readiness" id="farmerPayoutReadiness">
-        <div><h3>Settlement readiness</h3><p class="small">This checks delivered orders and reconciled collections only. Automatic transfers are disabled.</p></div>
-        <button class="btn btn-light" onclick="loadFarmerPayoutReadiness()">Check eligible settlements</button>
-        <div id="farmerPayoutStatus" class="api-note">No bank or UPI transfer is initiated from this dashboard.</div>
+      <div class="chart" id="salesChart"></div>
+    </section>
+    <section class="farmer-content-card farmer-alerts-card">
+      <div class="farmer-section-heading">
+        <div><h2>Things to check</h2><p>Helpful reminders about your farm.</p></div>
+        <span class="farmer-mini-icon">🔔</span>
       </div>
-      <div class="dashboard-grid"><div class="card kpi"><span>Completed order value</span><strong id="farmerRevenue">₹—</strong><em>From delivered orders</em></div><div class="card kpi"><span>Active products</span><strong id="farmerSold">—</strong><em>Published listings</em></div><div class="card kpi"><span>Pending orders</span><strong id="farmerPending">—</strong><em>Requires your action</em></div><div class="card kpi"><span>Estimated payout outstanding</span><strong id="farmerWallet">₹—</strong><em>Not a bank settlement</em></div></div><div class="farmer-simple-card"><div class="farmer-simple-head"><div><h3>🌾 Easy Farmer Mode</h3><p>Large controls, optional voice help and photo-assisted listing. Always review details before publishing.</p></div><span class="api-health" id="apiHealth">● Checking backend</span></div><div class="farmer-actions-grid"><button class="farmer-action" onclick="openVoiceSell()"><div class="fa-icon">🎤</div><b>Sell my harvest</b><span>Speak instead of typing</span></button><button class="farmer-action" onclick="openCameraSell()"><div class="fa-icon">📷</div><b>Take product photo</b><span>Camera-first listing</span></button><button class="farmer-action" onclick="speakFarmerSummary()"><div class="fa-icon">🔊</div><b>Hear my dashboard</b><span>Voice summary</span></button><button class="farmer-action" onclick="checkApiHealth()"><div class="fa-icon">⚡</div><b>Check live backend</b><span>FastAPI connection</span></button></div><div class="simple-metric"><span>Completed order value</span><b id="simpleTodayRevenue">₹—</b></div><div class="simple-metric"><span>Pending orders</span><b id="simplePendingOrders">—</b></div><div class="simple-metric"><span>Live products</span><b id="simpleLiveProducts">—</b></div><div class="simple-metric"><button class="btn btn-light" onclick="syncFarmerOfflineDrafts()">↻ Sync saved drafts</button></div></div><div class="farm-layout"><div class="card"><div style="padding:19px 19px 5px"><h3>Sales this week</h3><p class="small">Simple trend view.</p></div><div class="chart" id="salesChart"></div></div><div><div class="card" style="padding:19px"><h3>⚠️ Actions</h3><div id="farmerAlerts"></div><div class="mini-actions"><button class="btn btn-primary" onclick="openModal('productModal')">Add product</button><button class="btn btn-light" onclick="showPage('inventory')">Inventory</button><button class="btn btn-soft" onclick="showPage('ai')">Ask Farm AI</button></div></div></div></div><div class="section-head"><div><h2>Buyer orders</h2><p>Accept, prepare and update each order as it progresses.</p></div><button class="btn btn-light" onclick="loadFarmerDashboard()">↻ Refresh orders</button></div><div class="card tablewrap"><table class="table"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Value</th><th>Status</th><th>Action</th></tr></thead><tbody id="farmerOrdersTable"></tbody></table></div></section>
+      <div id="farmerAlerts"></div>
+      <div class="farmer-card-actions">
+        <button class="btn btn-light" onclick="showPage('inventory')">My products</button>
+        <button class="btn btn-soft" onclick="showPage('ai')">Ask Farm AI</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="farmer-orders-section">
+    <div class="farmer-section-heading">
+      <div><h2>Customer orders</h2><p>Accept an order and update it as you prepare it.</p></div>
+      <button class="btn btn-light" onclick="loadFarmerDashboard()">↻ Refresh orders</button>
+    </div>
+    <div class="card tablewrap farmer-orders-table">
+      <table class="table"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Value</th><th>Status</th><th>Action</th></tr></thead><tbody id="farmerOrdersTable"></tbody></table>
+    </div>
+  </section>
+
+  <details class="farmer-more-tools">
+    <summary><span>More farm tools</span><small>Check market prices and payment details</small></summary>
+    <div class="farmer-more-grid">
+      <section class="card farmer-market-insights" id="farmerMarketDataPanel">
+        <div class="farmer-section-heading"><div><h3>Check market prices</h3><p>Look up dated market observations for your produce.</p></div></div>
+        <div class="farmer-insight-controls">
+          <label>What do you grow?<input id="farmerInsightCommodity" maxlength="100" placeholder="e.g. Tomato"></label>
+          <label>Your district (optional)<input id="farmerInsightDistrict" maxlength="100" placeholder="Your farm district"></label>
+          <button class="btn btn-primary" onclick="loadFarmerEvidence()">Check price</button>
+          <button class="btn btn-light" onclick="loadFarmerDemandSignals()">My sales history</button>
+        </div>
+        <div id="farmerEvidenceResult" class="api-note" aria-live="polite">Enter a crop name to check available market observations.</div>
+        <div id="farmerDemandResult" class="api-note" aria-live="polite">Your AgriNex order history will appear here when available.</div>
+      </section>
+      <section class="card farmer-payout-readiness" id="farmerPayoutReadiness">
+        <div class="farmer-section-heading"><div><h3>Payment status</h3><p>Check completed orders that may be ready for manual settlement review.</p></div></div>
+        <button class="btn btn-light" onclick="loadFarmerPayoutReadiness()">Check payment status</button>
+        <div id="farmerPayoutStatus" class="api-note" aria-live="polite">Payment information will appear here when available.</div>
+      </section>
+    </div>
+  </details>
+
+  <div class="farmer-hidden-metrics" aria-hidden="true">
+    <span id="simpleTodayRevenue">₹—</span><span id="simplePendingOrders">—</span><span id="simpleLiveProducts">—</span>
+  </div>
+</section>
 
     <section class="page" id="inventory"><div class="section-head"><div><h2>Products & inventory</h2><p>Stock reduces when orders are placed and low-stock states are automatic.</p></div><button class="btn btn-primary" onclick="openModal('productModal')">＋ Add product</button></div><div class="card tablewrap"><table class="table"><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Status</th><th>Farmer payout</th><th>Quick action</th></tr></thead><tbody id="inventoryTable"></tbody></table></div></section>
 
