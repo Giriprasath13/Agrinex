@@ -190,7 +190,7 @@ class MarketplaceApiContractTests(unittest.TestCase):
     def test_admin_and_logistics_endpoints_require_authentication(self):
         order_id = "00000000-0000-0000-0000-000000000001"
         routes = (
-            ("/api/admin/market-prices/sync?state=Tamil%20Nadu", "GET", None),
+            ("/api/admin/market-prices/sync?state=Tamil%20Nadu", "POST", None),
             (f"/api/admin/orders/{order_id}/cod-collected", "POST", None),
             (f"/api/orders/{order_id}/shipment", "GET", None),
             (f"/api/orders/{order_id}/shipment", "POST", {
