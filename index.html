@@ -1314,7 +1314,7 @@ const seedProducts=[
 ,{name:'Organic Ragi',category:'Grains',price:82,market:105,farmer:'Millet Heritage Farm',emoji:'🌾',rating:4.9,distance:8.4,stock:150,organic:true,fresh:'This week',verified:true,harvest:6,delivery:'Tomorrow',hours:22,image:'https://ooofarms.com/cdn/shop/files/finger_millet.png?v=1724300050&width=2000',unit:'kg'}
 ,{name:'Foxtail Millet',category:'Grains',price:88,market:110,farmer:'Native Grains Collective',emoji:'🌾',rating:4.8,distance:8.0,stock:130,organic:true,fresh:'This week',verified:true,harvest:7,delivery:'Tomorrow',hours:22,image:'https://ooofarms.com/cdn/shop/products/Foxtail1_wholemillet.jpg?v=1737089730&width=1500',unit:'kg'}
 ,{name:'Basmati Rice',category:'Grains',price:110,market:135,farmer:'Golden Grain Traders',emoji:'🍚',rating:4.7,distance:9.0,stock:190,organic:false,fresh:'This week',verified:true,harvest:4,delivery:'Tomorrow',hours:20,image:'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=900&q=85',unit:'kg'}
-,{name:'Fresh Curd',category:'Dairy',price:48,market:60,farmer:'Pure Dairy Farm',emoji:'🥣',rating:4.9,distance:3.7,stock:45,organic:true,fresh:'Today',verified:true,harvest:0,delivery:'9:30–10:30 AM',hours:1,image:'/assets/products/fresh-curd.svg',unit:'500g'}
+,{name:'Fresh Curd',category:'Dairy',price:48,market:60,farmer:'Pure Dairy Farm',emoji:'🥣',rating:4.9,distance:3.7,stock:45,organic:true,fresh:'Today',verified:true,harvest:0,delivery:'9:30–10:30 AM',hours:1,image:'/assets/products/fresh-curd.webp',unit:'500g'}
 ,{name:'Farm Fresh Paneer',category:'Dairy',price:120,market:145,farmer:'A2 Milk & Dairy Farm',emoji:'🧀',rating:4.8,distance:4.2,stock:32,organic:true,fresh:'Today',verified:true,harvest:0,delivery:'10:00–11:00 AM',hours:1,image:'https://static.toiimg.com/thumb/resizemode-4,width-1280,height-720,msid-129876148/129876148.jpg',unit:'250g'}
 ,{name:'Fresh Butter',category:'Dairy',price:95,market:115,farmer:'Meadow Dairy Farm',emoji:'🧈',rating:4.7,distance:5.0,stock:28,organic:false,fresh:'Today',verified:true,harvest:0,delivery:'11:00–12:00 PM',hours:1,image:'https://images.unsplash.com/photo-1589985270826-4b7bb135bc9d?auto=format&fit=crop&w=900&q=85',unit:'200g'}
 ,{name:'Fresh Ghee',category:'Dairy',price:210,market:245,farmer:'Village A2 Dairy',emoji:'🫙',rating:4.9,distance:6.1,stock:24,organic:true,fresh:'This week',verified:true,harvest:1,delivery:'Tomorrow',hours:20,image:'https://www.foodmatters.com/media/uploads/images/recipes/how-make-ghee-home.jpg',unit:'500ml'}
@@ -1344,7 +1344,7 @@ const imageRepairs={
   'Farm Fresh Paneer':'https://static.toiimg.com/thumb/resizemode-4,width-1280,height-720,msid-129876148/129876148.jpg',
   'Farm Fresh Brinjal':'https://inaturalist-open-data.s3.amazonaws.com/photos/236442471/original.jpg',
   'Fresh Milk':'/assets/products/fresh-milk.webp',
-  'Fresh Curd':'/assets/products/fresh-curd.svg',
+  'Fresh Curd':'/assets/products/fresh-curd.webp',
   'Green Capsicum':'/assets/products/green-capsicum.webp',
   'Fresh Papaya':'https://images.unsplash.com/photo-1570044803045-d790fc159af3?auto=format&fit=crop&w=900&q=85',
   'Fresh Beetroot':'https://commons.wikimedia.org/wiki/Special:FilePath/Beets_-_9690511364.jpg?width=900',
@@ -1501,7 +1501,7 @@ function closeProductDetails(){if($('productDetailsPage')?.classList.contains('a
 function productImageEmoji(p){if(p.emoji)return p.emoji;const n=String(p.name||'').toLowerCase();const c=String(p.category||'').toLowerCase();if(/tomato/.test(n))return '🍅';if(/potato/.test(n))return '🥔';if(/carrot/.test(n))return '🥕';if(/spinach|coriander|greens|beans/.test(n))return '🥬';if(/milk|curd|paneer|butter|ghee|dairy/.test(n)||c==='dairy')return '🥛';if(/rice|wheat|millet|ragi|grain/.test(n)||c==='grains')return '🌾';if(/coconut/.test(n))return '🥥';if(/mango/.test(n))return '🥭';if(/banana/.test(n))return '🍌';if(/apple/.test(n))return '🍎';if(/orange/.test(n))return '🍊';if(/papaya/.test(n))return '🍈';if(/brinjal|eggplant/.test(n))return '🍆';if(/beet/.test(n))return '🫜';if(/pumpkin/.test(n))return '🎃';if(/cucumber/.test(n))return '🥒';if(/capsicum|pepper/.test(n))return '🫑';if(/fruit/.test(c))return '🍎';if(/vegetable/.test(c))return '🥬';return '🌱'}
 const productImageBackups={
   'Fresh Milk':'/assets/products/fresh-milk.webp',
-  'Fresh Curd':'/assets/products/fresh-curd.svg',
+  'Fresh Curd':'/assets/products/fresh-curd.webp',
   'Green Capsicum':'/assets/products/green-capsicum.webp'
 };
 function productImageBackup(p){return productImageBackups[p.name]||''}
