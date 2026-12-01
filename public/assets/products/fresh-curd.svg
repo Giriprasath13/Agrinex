@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-labelledby="title desc">
+  <title id="title">Fresh homemade curd</title>
+  <desc id="desc">A ceramic bowl filled with fresh white curd and a spoon, on a soft farm-fresh background.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f3f8ef"/><stop offset="1" stop-color="#e4efe3"/></linearGradient>
+    <linearGradient id="bowl" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#fff"/><stop offset=".65" stop-color="#e8eee8"/><stop offset="1" stop-color="#cbd9ce"/></linearGradient>
+    <linearGradient id="curd" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffef9"/><stop offset="1" stop-color="#f0eee4"/></linearGradient>
+    <linearGradient id="spoon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f8faf9"/><stop offset=".5" stop-color="#aebbb7"/><stop offset="1" stop-color="#e9efec"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="800" height="600" rx="34" fill="url(#bg)"/>
+  <circle cx="125" cy="115" r="74" fill="#fff" opacity=".35"/>
+  <circle cx="690" cy="450" r="105" fill="#fff" opacity=".3"/>
+  <ellipse cx="405" cy="465" rx="220" ry="38" fill="#647d68" opacity=".18" filter="url(#shadow)"/>
+  <path d="M530 112c19-17 41-22 53-11 12 12 3 30-16 48L427 303l-32-29z" fill="url(#spoon)" stroke="#9aa9a3" stroke-width="7"/>
+  <ellipse cx="386" cy="294" rx="36" ry="58" transform="rotate(39 386 294)" fill="#aab8b2" stroke="#8e9d97" stroke-width="7"/>
+  <path d="M184 293c5 112 80 190 216 190s211-78 216-190c-1-27-95-56-216-56s-215 29-216 56z" fill="url(#bowl)" stroke="#c5d2ca" stroke-width="8"/>
+  <ellipse cx="400" cy="291" rx="218" ry="73" fill="#d9e3dc" stroke="#c5d2ca" stroke-width="8"/>
+  <ellipse cx="400" cy="285" rx="198" ry="57" fill="url(#curd)"/>
+  <path d="M248 282c35-31 75-43 120-34 28 6 42 18 67 17 39-1 67-24 112-13 20 5 34 14 44 26-28 29-102 47-191 47-75 0-132-15-152-43z" fill="#fff" opacity=".8"/>
+  <path d="M265 334c50 29 216 35 273 0" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".65"/>
+  <path d="M224 360c22 57 82 98 176 98s154-41 176-98" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".55"/>
+  <g fill="#6e9a60" opacity=".85"><path d="M128 365c-29-31-26-63 6-78 20 32 18 57-6 78z"/><path d="M132 365c5-39 29-59 62-51-7 36-27 53-62 51z"/><path d="M657 180c-20-27-16-53 12-64 14 27 10 48-12 64z"/><path d="M659 180c3-33 22-50 50-44-6 30-22 45-50 44z"/></g>
+  <g fill="#fff" opacity=".8"><circle cx="160" cy="180" r="5"/><circle cx="620" cy="350" r="6"/><circle cx="680" cy="265" r="4"/></g>
+</svg>
