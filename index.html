@@ -3284,8 +3284,10 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   window.renderCheckout=function(){
     ['st1','st2','st3','st4'].forEach((id,i)=>$(id)?.classList.toggle('on',i+1===checkoutStep));
     const panel=$('checkoutPanel');if(!panel)return;
+    const isLocalDemo=currentUser?.demoMode===true;
     if(checkoutStep===1){
-      panel.innerHTML='<h3>Review your basket</h3><p class="small" style="margin-top:5px">'+cart.length+' product line(s)</p><div style="margin-top:12px">'+cart.map(c=>'<div class="ps-row"><span>'+esc(c.name)+' ×'+esc(c.qty)+' '+esc(c.unit)+'</span><b>'+money(c.price*c.qty)+'</b></div>').join('')+'</div><div class="ps-row"><b>Subtotal</b><b>'+money(cart.reduce((n,c)=>n+Number(c.price)*Number(c.qty),0))+'</b></div><div class="api-note">The server checks the latest stock and price before creating an order.</div><div class="modal-actions"><button class="btn btn-primary" onclick="checkoutStep=2;renderCheckout()">Continue to address →</button></div>';
+      const lines=cart.map(c=>'<div class="ps-row"><span>'+esc(c.name)+' ×'+esc(c.qty)+' '+esc(c.unit)+'</span><b>'+money(c.price*c.qty)+'</b></div>').join('');
+      panel.innerHTML='<h3>Review your basket</h3><p class="small" style="margin-top:5px">'+cart.length+' product line(s)</p><div style="margin-top:12px">'+lines+'</div><div class="ps-row"><b>Subtotal</b><b>'+money(cart.reduce((n,c)=>n+Number(c.price)*Number(c.qty),0))+'</b></div><div class="api-note">'+(isLocalDemo?'DEMO MODE: This checkout uses sample data saved only in this browser. No real payment, SMS or delivery booking will occur.':'The server checks the latest stock and price before creating an order.')+'</div><div class="modal-actions"><button class="btn btn-primary" onclick="checkoutStep=2;renderCheckout()">Continue to address →</button></div>';
       return;
     }
     if(checkoutStep===2){
@@ -3293,10 +3295,22 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
         panel.innerHTML='<h3>Sign in to continue</h3><p class="small">Save your own delivery address to place an order.</p><button class="btn btn-primary" style="margin-top:12px" onclick="openAuthPortal(&quot;customer&quot;)">Sign in as customer</button>';
         return;
       }
-      panel.innerHTML='<h3>Delivery address</h3><div class="address-grid">'+(addresses||[]).map((a,i)=>'<div class="address-card '+(i===selectedAddress?'sel':'')+'" onclick="selectedAddress='+i+';renderCheckout()"><b>📍 '+esc(a.label)+'</b><p class="small" style="margin-top:4px">'+esc(a.name)+' · '+esc(a.mobile)+'<br>'+esc(a.text)+', '+esc(a.city)+', '+esc(a.state)+' · '+esc(a.pin)+(a.email?'<br>'+esc(a.email):'')+'</p></div>').join('')+'</div>'+(addresses.length?'':'<div class="api-note">You have not saved a delivery address yet.</div>')+'<div class="api-note">Add an email address to delivery details if you may book a courier shipment later.</div><button class="btn btn-light" style="margin-top:10px" onclick="openModal(&quot;addressModal&quot;)">＋ Add delivery address</button><div class="modal-actions"><button class="btn btn-light" onclick="checkoutStep=1;renderCheckout()">← Back</button><button class="btn btn-primary" '+(addresses.length?'':'disabled')+' onclick="checkoutStep=3;renderCheckout()">Continue →</button></div>';
+      const cards=(addresses||[]).map((a,i)=>'<div class="address-card '+(i===selectedAddress?'sel':'')+'" onclick="selectedAddress='+i+';renderCheckout()"><b>📍 '+esc(a.label||'Delivery address')+(a.demo?' · Demo':'')+'</b><p class="small" style="margin-top:4px">'+esc(a.name||'')+' · '+esc(a.mobile||'')+'<br>'+esc(a.text||'')+', '+esc(a.city||'')+', '+esc(a.state||'')+' · '+esc(a.pin||'')+(a.email?'<br>'+esc(a.email):'')+'</p></div>').join('');
+      const sampleButton=isLocalDemo?'<button class="btn btn-soft" style="margin-top:10px" onclick="useDemoAddress()">Use sample demo address</button>':'';
+      panel.innerHTML='<h3>Delivery address</h3><div class="address-grid">'+cards+'</div>'+(addresses.length?'':'<div class="api-note">You have not saved a delivery address yet.</div>')+(isLocalDemo?'<div class="api-note">Demo mode: addresses are stored in this browser only.</div>':'<div class="api-note">Add an email address to delivery details if you may book a courier shipment later.</div>')+sampleButton+'<button class="btn btn-light" style="margin-top:10px" onclick="openModal(&quot;addressModal&quot;)">＋ Add delivery address</button><div class="modal-actions"><button class="btn btn-light" onclick="checkoutStep=1;renderCheckout()">← Back</button><button class="btn btn-primary" '+(addresses.length?'':'disabled')+' onclick="checkoutStep=3;renderCheckout()">Continue →</button></div>';
       return;
     }
     if(checkoutStep===3){
+      if(isLocalDemo){
+        const methods=[
+          {id:'DEMO_UPI',title:'UPI · Demo',note:'Simulated selection only. No UPI app opens.'},
+          {id:'DEMO_CARD',title:'Card · Demo',note:'No card details are requested or stored.'},
+          {id:'COD',title:'Cash on Delivery',note:'Sample COD order. No real delivery is arranged.'}
+        ];
+        const options=methods.map(m=>'<button type="button" class="pay-option '+(selectedPayment===m.id?'sel':'')+'" aria-pressed="'+(selectedPayment===m.id)+'" onclick="selectedPayment=\''+m.id+'\';renderCheckout()"><b>'+m.title+'</b><span class="small" style="display:block;margin-top:4px">'+m.note+'</span></button>').join('');
+        panel.innerHTML='<h3>Demo payment</h3><div class="pay-grid">'+options+'</div><div class="api-note">DEMO MODE: Choosing a method only records your selection in this browser. No real payment is taken and no payment provider is contacted.</div><div class="modal-actions"><button class="btn btn-light" onclick="checkoutStep=2;renderCheckout()">← Back</button><button class="btn btn-primary" onclick="placeOrder()">Place demo order →</button></div>';
+        return;
+      }
       const razorpayOption=window.ffPaymentConfiguration?.razorpayTest
         ? '<div class="pay-option '+(selectedPayment==='RAZORPAY_TEST'?'sel':'')+'" onclick="selectedPayment=&quot;RAZORPAY_TEST&quot;;renderCheckout()"><b>Razorpay · Test mode</b><span class="small" style="display:block;margin-top:4px">Test transactions only. No real money is collected.</span></div>'
         : '';
@@ -3304,11 +3318,38 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
       panel.innerHTML='<h3>Payment method</h3><div class="pay-grid"><div class="pay-option '+(codSelected?'sel':'')+'" onclick="selectedPayment=&quot;COD&quot;;renderCheckout()"><b>Cash on Delivery</b><span class="small" style="display:block;margin-top:4px">Collection must be confirmed separately.</span></div>'+razorpayOption+'</div><div class="api-note">'+(window.ffPaymentConfiguration?.razorpayTest?'Razorpay is connected in test mode only.':'Online gateway checkout is hidden until test credentials and a server-side verification key are configured.')+' A payment is never considered successful until the server verifies the provider signature and captured transaction.</div><div class="modal-actions"><button class="btn btn-light" onclick="checkoutStep=2;renderCheckout()">← Back</button><button class="btn btn-primary" onclick="placeOrder()">'+(codSelected?'Place COD order →':'Continue to test payment →')+'</button></div>';
       return;
     }
-    if(window.ffLastPaymentPending){
+    if(window.ffLastOrderIsDemo){
+      panel.innerHTML='<div style="text-align:center;padding:24px 10px"><div style="font-size:52px">✅</div><h2>Demo order placed successfully</h2><p class="small" style="margin-top:7px">The complete checkout flow worked in demo mode. This order is stored only in this browser.</p><div class="api-note" style="margin-top:15px">Order '+esc(window.ffLastOrderNumber||'')+' · '+esc(window.ffLastOrderPaymentLabel||'Demo payment')+'<br>No money was charged. No real delivery was requested.</div><button class="btn btn-primary" style="margin-top:15px" onclick="showPage(&quot;orders&quot;)">View demo orders</button><button class="btn btn-light" style="margin-top:10px" onclick="showPage(&quot;marketplace&quot;)">Continue shopping</button></div>';
+    }else if(window.ffLastPaymentPending){
       panel.innerHTML='<div style="text-align:center;padding:24px 10px"><div style="font-size:52px">⏳</div><h2>Payment not yet confirmed</h2><p class="small" style="margin-top:7px">Your order has been saved, but AgriNex has not verified a captured payment. Do not place the same order again. Refresh order history to see the latest gateway confirmation.</p><div class="api-note" style="margin-top:15px">Order '+esc(window.ffLastOrderNumber||'')+' · Status: awaiting payment reconciliation</div><button class="btn btn-primary" style="margin-top:15px" onclick="showPage(&quot;orders&quot;)">Check my orders</button></div>';
     }else{
       panel.innerHTML='<div style="text-align:center;padding:24px 10px"><div style="font-size:52px">✅</div><h2>Order sent to the farmer</h2><p class="small" style="margin-top:7px">Your order has been recorded. The farmer must confirm it before preparation begins.</p><div class="api-note" style="margin-top:15px">Order '+esc(window.ffLastOrderNumber||'')+' · Payment: Cash on Delivery · Collection pending</div><button class="btn btn-primary" style="margin-top:15px" onclick="showPage(&quot;orders&quot;)">View my orders</button></div>';
     }
+  };
+
+  window.useDemoAddress=function(){
+    if(currentUser?.demoMode!==true||currentUser?.role!=='customer'){
+      toast('Sign in with the customer demo account to use the sample address.');return;
+    }
+    const sample={
+      id:'demo-address-local',
+      label:'Demo sample address',
+      name:currentUser.name||'Demo Customer',
+      mobile:currentUser.contact||'9999999999',
+      email:'demo@example.invalid',
+      text:'Demo Street, Test Layout',
+      city:'Coimbatore',
+      state:'Tamil Nadu',
+      pin:'641001',
+      demo:true
+    };
+    const existing=addresses.findIndex(a=>a.demo===true);
+    if(existing>=0)addresses[existing]=sample;
+    else addresses.push(sample);
+    selectedAddress=addresses.findIndex(a=>a.demo===true);
+    persist();
+    renderCheckout();
+    toast('Sample demo address added. It is saved only in this browser.');
   };
 
   async function loadRazorpayCheckoutScript(){
@@ -3327,6 +3368,80 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
     if(!cart.length){toast('Your cart is empty.');return;}
     if(!isCustomer()){window.openAuthPortal?.('customer');toast('Sign in as a customer before placing an order.');return;}
     const address=addresses[selectedAddress];
+    if(currentUser?.demoMode===true){
+      if(!address){checkoutStep=2;renderCheckout();toast('Choose or add a delivery address first.');return;}
+      if(window.ffDemoOrderPending)return;
+      window.ffDemoOrderPending=true;
+      const button=$('#checkoutPanel .btn-primary');
+      if(button){button.disabled=true;button.textContent='Creating demo order…';}
+      try{
+        const snapshot=cart.map(c=>{
+          const p=products.find(x=>String(x.id)===String(c.id))||c;
+          const qty=Math.max(1,Math.floor(Number(c.qty)||1));
+          if(!p||Number(p.stock)<qty)throw new Error((c.name||'A product')+' is no longer available in that quantity.');
+          return {
+            productId:p.id,
+            name:p.name,
+            farmerId:p.farmerId||('farmer-'+String(p.farmer||'demo').toLowerCase().replace(/\\W+/g,'-')),
+            farmer:p.farmer||'Demo farmer',
+            qty,
+            unit:p.unit||'unit',
+            price:Number(p.price)||0,
+            market:Number(p.market||p.price)||0
+          };
+        });
+        if(!snapshot.length)throw new Error('Your cart is empty.');
+        snapshot.forEach(item=>{
+          const p=products.find(x=>String(x.id)===String(item.productId));
+          if(p)p.stock=Math.max(0,Number(p.stock)-item.qty);
+        });
+        const subtotal=snapshot.reduce((sum,item)=>sum+item.price*item.qty,0);
+        const delivery=subtotal>=500?0:40;
+        const id='#DEMO'+Date.now().toString().slice(-8);
+        const paymentLabel=selectedPayment==='DEMO_UPI'?'UPI (simulated)':selectedPayment==='DEMO_CARD'?'Card (simulated)':'Cash on Delivery (demo)';
+        const order={
+          id,
+          orderItems:snapshot,
+          items:snapshot.map(item=>item.name+' ×'+item.qty).join(' + '),
+          subtotal,
+          delivery,
+          total:subtotal+delivery,
+          address:{...address},
+          payment:paymentLabel,
+          paymentStatus:selectedPayment==='COD'?'COD — not collected':'Simulated — not paid',
+          status:'Order Placed',
+          eta:'Demo estimate only · no delivery booked',
+          created:new Date().toLocaleString('en-IN'),
+          stockRestored:false,
+          demoMode:true
+        };
+        orders.unshift(order);
+        notifications.unshift({icon:'✅',title:'Demo order placed',text:id+' was created locally. No payment or delivery was made.',unread:true});
+        cart=[];
+        persist();
+        persistNotifications();
+        updateBadges();
+        window.ffLastOrderNumber=id;
+        window.ffLastPaymentPending=false;
+        window.ffLastOrderIsDemo=true;
+        window.ffLastOrderPaymentLabel=paymentLabel;
+        checkoutStep=4;
+        trackingIndex=0;
+        renderCheckout();
+        renderInventory();
+        renderMarketplace();
+        renderOrders();
+        renderTracking();
+        renderNotifications();
+        toast('Demo order created. No real payment was taken.');
+      }catch(error){
+        toast(error.message||'Demo checkout could not be completed.');
+      }finally{
+        window.ffDemoOrderPending=false;
+        if(button){button.disabled=false;button.textContent='Place demo order →';}
+      }
+      return;
+    }
     if(!address?.id){checkoutStep=2;renderCheckout();toast('Choose or save a delivery address first.');return;}
     const items=cart.map(c=>({product_id:c.serverId||String(c.id||'').replace(/^api-/,''),quantity:Number(c.qty)}));
     if(items.some(x=>!x.product_id||!Number.isFinite(x.quantity)||x.quantity<=0)){toast('Your cart contains an invalid product. Refresh the cart and try again.');return;}
