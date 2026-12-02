@@ -4436,6 +4436,8 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   // In demo mode, a farmer sees and edits only products they created.
   // The public marketplace still reads the shared local catalogue so customers
   // can discover the farmer's demo listings after switching roles in this browser.
+  // Keep the original server-backed renderer intact for real Supabase accounts.
+  const originalDemoInventoryRenderer=window.renderInventory;
   // Demo inventory is rendered directly from this farmer's browser-local listings.
   // Do not call the server-backed inventory wrapper with a DEMO-LOCAL-ONLY token.
   window.renderInventory=function(){
@@ -4463,8 +4465,8 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
       }).join('');
       return;
     }
-    // Keep the existing real-account inventory path unchanged.
-    return backendHandlers.loadFarmerInventory?.()||[];
+    // Real Supabase accounts retain the exact renderer that existed before demo overrides.
+    return originalDemoInventoryRenderer?.();
   };
 
   // Demo orders are shared locally between customer and farmer roles.
