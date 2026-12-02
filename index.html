@@ -2221,38 +2221,85 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   }
   const oldPlaceOrder=window.placeOrder;
   window.placeOrder=async function(){
-    if(typeof window.ffBackend==='undefined'||!ffApi?.isReady?.()){return oldPlaceOrder()}
-    if(!cart.length){toast('Your cart is empty.');return}
+    if(typeof window.ffBackend==='undefined'||!ffApi?.isReady?.())return oldPlaceOrder();
+    if(!cart.length){toast('Your cart is empty.');return;}
     if(!token?.())return oldPlaceOrder();
-    const addr=addresses[selectedAddress];if(!addr?.id){toast('Please select a delivery address');return}
-    const provider=selectedPayment==='COD'?'cod':'razorpay';
+    const addr=addresses[selectedAddress];
+    if(!addr?.id){toast('Please select a saved delivery address.');return;}
+    const isCod=selectedPayment==='COD';
+    const paymentMethod=isCod?'cash_on_delivery':'razorpay';
+    if(!isCod&&!window.ffPaymentConfiguration?.razorpayTest){
+      toast('UPI/Card checkout is unavailable until Razorpay test credentials are configured. Choose Cash on Delivery for now.');
+      return;
+    }
+    const items=cart.map(item=>{
+      const product=products.find(p=>p.id===item.id)||item;
+      return {product_id:String(item.serverId||item.apiId||product.serverId||product.apiId||''),quantity:Number(item.qty||item.quantity||1)};
+    });
+    if(items.some(item=>!item.product_id||!Number.isFinite(item.quantity)||item.quantity<=0)){
+      toast('One or more cart items could not be matched to a live product. Refresh your cart and try again.');
+      return;
+    }
     try{
-      const o=await ffApi.api('/api/orders',{method:'POST',body:JSON.stringify({address_id:addr.id,payment_provider:provider})});
-      if(provider==='cod'){
-        await ffApi.api('/api/payments/cod/'+o.id,{method:'POST'});
-        await Promise.allSettled([ffBackend.syncCart(),ffBackend.syncOrders(),ffBackend.syncNotifications(),ffBackend.syncProducts()]);
-        checkoutStep=4;trackingIndex=0;renderCheckout();$('newOrderId').textContent='#FF'+String(o.id).padStart(7,'0');toast('Cash on delivery order placed');return;
+      const result=await ffApi.api('/api/orders',{method:'POST',body:JSON.stringify({
+        items,address_id:addr.id,payment_method:paymentMethod
+      })});
+      const created=Array.isArray(result.orders)?result.orders:[];
+      if(!created.length)throw new Error('The order service did not return a saved order.');
+      if(!isCod){
+        const payment=result.payment||{};
+        if(!payment.razorpay_order_id||!payment.key_id)throw new Error('The payment gateway did not return a valid test order.');
+        await loadRazorpay();
+        await new Promise((resolve,reject)=>{
+          const rzp=new Razorpay({
+            key:payment.key_id,
+            amount:payment.amount_paise,
+            currency:payment.currency||'INR',
+            name:'AgriNex',
+            description:'Farm to family order',
+            order_id:payment.razorpay_order_id,
+            prefill:{name:currentUser?.name||'',contact:currentUser?.contact||''},
+            handler:async response=>{
+              try{
+                await ffApi.api('/api/payments/razorpay/verify',{method:'POST',body:JSON.stringify({
+                  order_id:payment.local_order_id||created[0].id,
+                  razorpay_order_id:response.razorpay_order_id,
+                  razorpay_payment_id:response.razorpay_payment_id,
+                  razorpay_signature:response.razorpay_signature
+                })});
+                resolve();
+              }catch(error){reject(error);}
+            },
+            modal:{ondismiss:()=>reject(new Error('Payment window closed. Your order has not been confirmed.'))}
+          });
+          rzp.open();
+        });
       }
-      await loadRazorpay();
-      const ro=await ffApi.api('/api/payments/razorpay/order/'+o.id,{method:'POST'});
-      await new Promise((resolve,reject)=>{
-        const rzp=new Razorpay({key:ro.key_id,amount:ro.amount_paise,currency:ro.currency,name:'AgriNex',description:'Farm to family order #'+o.id,order_id:ro.razorpay_order_id,prefill:{name:currentUser?.name||'',contact:currentUser?.contact||''},handler:async response=>{try{await ffApi.api('/api/payments/verify/razorpay',{method:'POST',body:JSON.stringify({order_id:o.id,razorpay_order_id:response.razorpay_order_id,razorpay_payment_id:response.razorpay_payment_id,razorpay_signature:response.razorpay_signature})});resolve()}catch(e){reject(e)}},modal:{ondismiss:()=>reject(new Error('Payment window closed'))}});
-        rzp.open();
-      });
       await Promise.allSettled([ffBackend.syncCart(),ffBackend.syncOrders(),ffBackend.syncNotifications(),ffBackend.syncProducts()]);
-      checkoutStep=4;trackingIndex=0;renderCheckout();$('newOrderId').textContent='#FF'+String(o.id).padStart(7,'0');toast('Payment successful — order confirmed');
-    }catch(e){toast(e.message||'Payment failed');}
+      checkoutStep=4;trackingIndex=0;renderCheckout();
+      const ids=created.map(order=>order.order_number||String(order.id)).filter(Boolean);
+      $('newOrderId').textContent=ids.join(', ');
+      toast(isCod?'Cash on Delivery order placed successfully.':'Test payment verified and order confirmed.');
+    }catch(error){
+      toast(error.message||'Checkout failed. Please try again.');
+    }
   };
 
   // Backend-backed cancellation for customer orders; fallback to existing demo behavior.
   const oldCancel=window.cancelOrderById;
   window.cancelOrderById=async function(id){
-    const o=orders.find(x=>x.id===id);if(!o)return;
-    if(o.serverId&&token?.()){
-      if(!confirm(`Cancel ${o.id}?`))return;
-      try{await ffApi.api('/api/orders/'+o.serverId+'/cancel',{method:'POST'});await Promise.allSettled([ffBackend.syncOrders(),ffBackend.syncProducts(),ffBackend.syncCart(),ffBackend.syncNotifications()]);toast(`${o.id} cancelled and stock restored`);return}catch(e){toast(e.message||'Could not cancel order');return}
+    const order=orders.find(item=>item.id===id);if(!order)return;
+    if(order.serverId&&token?.()){
+      if(!confirm('Cancel '+order.id+'?'))return;
+      try{
+        await ffApi.api('/api/orders/'+encodeURIComponent(order.serverId)+'/status',{
+          method:'POST',body:JSON.stringify({status:'cancelled'})
+        });
+        await Promise.allSettled([ffBackend.syncOrders(),ffBackend.syncProducts(),ffBackend.syncCart(),ffBackend.syncNotifications()]);
+        toast(order.id+' cancellation requested.');return;
+      }catch(error){toast(error.message||'Could not cancel order.');return;}
     }
-    oldCancel(id)
+    oldCancel(id);
   };
 
   // Farmer-side inventory editing and order-status control.
