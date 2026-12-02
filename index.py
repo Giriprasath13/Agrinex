@@ -990,6 +990,69 @@ async def list_marketplace_products(limit: int = 100, category: str | None = Non
     return rows if isinstance(rows, list) else []
 
 
+@app.get("/api/farmers")
+async def list_public_farmers():
+    """List farmers who currently have active, in-stock marketplace listings."""
+    rows = await supabase_request(
+        "GET", "/rest/v1/agrinex_products",
+        params={
+            "select": "farmer_id,farmer:farmer_name,farm:farmer_farm_name,verified:farmer_verified,village,district,pincode",
+            "status": "eq.active",
+            "stock": "gt.0",
+            "order": "created_at.desc",
+            "limit": "500",
+        },
+    )
+    farmers = {}
+    for row in rows if isinstance(rows, list) else []:
+        farmer_id = row.get("farmer_id")
+        if not farmer_id:
+            continue
+        farmer = farmers.setdefault(farmer_id, {
+            "id": farmer_id,
+            "name": row.get("farmer") or "AgriNex farmer",
+            "farm_name": row.get("farm") or "Farm",
+            "verified": bool(row.get("verified")),
+            "rating": None,
+            "product_count": 0,
+            "location": ", ".join(x for x in (row.get("village"), row.get("district")) if x) or None,
+        })
+        farmer["product_count"] += 1
+    return list(farmers.values())
+
+
+@app.get("/api/farmers/{farmer_id}")
+async def get_public_farmer(farmer_id: str):
+    """Return a farmer profile summary derived only from public active listings."""
+    farmer_id = _uuid_or_422(farmer_id, "farmer ID")
+    rows = await supabase_request(
+        "GET", "/rest/v1/agrinex_products",
+        params={
+            "select": "id,farmer_id,farmer:farmer_name,farm:farmer_farm_name,verified:farmer_verified,name,price,unit,village,district",
+            "farmer_id": f"eq.{farmer_id}",
+            "status": "eq.active",
+            "stock": "gt.0",
+            "order": "created_at.desc",
+            "limit": "200",
+        },
+    )
+    if not isinstance(rows, list) or not rows:
+        raise HTTPException(status_code=404, detail="This farmer has no active public listings.")
+    first = rows[0]
+    return {
+        "id": farmer_id,
+        "name": first.get("farmer") or "AgriNex farmer",
+        "farm_name": first.get("farm") or "Farm",
+        "verified": bool(first.get("verified")),
+        "rating": None,
+        "location": ", ".join(x for x in (first.get("village"), first.get("district")) if x) or None,
+        "products": [
+            {"id": row.get("id"), "name": row.get("name"), "price": row.get("price"), "unit": row.get("unit")}
+            for row in rows
+        ],
+    }
+
+
 @app.get("/api/farmer/products")
 async def list_farmer_products(authorization: str | None = Header(default=None)):
     token, profile = await _profile_from_header(authorization, "farmer")
