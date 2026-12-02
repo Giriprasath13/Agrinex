@@ -7,11 +7,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const htmlPath = path.resolve(here, "../index.html");
 const html = fs.readFileSync(htmlPath, "utf8");
 
-const blocks = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+const blocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
 let checked = 0;
 for (const [full, attrs, source] of blocks) {
-  if (/\\bsrc\\s*=/.test(attrs)) continue;
-  const type = (attrs.match(/\\btype\\s*=\\s*["']([^"']+)["']/i)?.[1] || "").toLowerCase();
+  if (/\bsrc\s*=/.test(attrs)) continue;
+  const type = (attrs.match(/\btype\s*=\s*["']([^"']+)["']/i)?.[1] || "").toLowerCase();
   if (type && !["text/javascript", "application/javascript", "module"].includes(type)) continue;
   if (!source.trim()) continue;
   try {
@@ -47,7 +47,7 @@ if (failures.length) {
   process.exit(1);
 }
 
-if (/async function bootBackend\\(\\)[\\s\\S]{0,180}\\n\\s*return;/.test(html)) {
+if (/async function bootBackend\(\)[\s\S]{0,180}\n\s*return;/.test(html)) {
   console.error("bootBackend contains a premature return before backend synchronization.");
   process.exit(1);
 }
