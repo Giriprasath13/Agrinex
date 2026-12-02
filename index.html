@@ -4472,19 +4472,18 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
     toast(name+' added to this browser’s demo inventory. It is not published online.');
   };
 
-  // Restore an existing local demo session without contacting the API.
+  // Restore only a valid local demo session. Never clear a real Supabase token
+  // because a stale demo-mode preference exists in browser storage.
   if(storage.get(DEMO_MODE_KEY,false)){
     const saved = storage.get('ff_user',null);
-    if(saved && saved.demoMode){
+    if(saved && saved.demoMode && ['customer','farmer'].includes(saved.role)){
       currentUser = saved;
       storage.set('ff_access_token','DEMO-LOCAL-ONLY-' + saved.id);
       if(typeof updateProfileUI === 'function') updateProfileUI();
     }else{
-      storage.set(DEMO_MODE_KEY,true);
-      storage.remove('ff_access_token');
+      storage.remove(DEMO_MODE_KEY);
+      // Preserve ff_access_token: it may belong to a real authenticated user.
     }
-  }else{
-    storage.set(DEMO_MODE_KEY,true);
   }
 
   // Show the same preloaded demo login on both role screens.
