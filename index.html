@@ -1853,21 +1853,61 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   async function syncOrders(){if(!token())return; const rows=await api('/api/orders'); orders=rows.map(mapOrder); if(!orders.length)orders=[]; persist(); renderOrders(); renderTracking();}
   async function syncNotifications(){if(!token())return; const rows=await api('/api/notifications'); notifications=rows.map(n=>({id:n.id,icon:n.type==='payment'?'💳':n.type==='order'?'📦':'🔔',title:n.title,text:n.message,unread:!n.read})); persistNotifications(); renderNotifications();}
   async function bootBackend(){
+    if(syncing)return;
+    syncing=true;
     backendReady=false;
     backendStatus();
-    syncing=false;
-    return;
-    if(syncing)return; syncing=true;
+    const localDemo=currentUser?.demoMode===true;
+    const keepLocalCatalog=localDemo||(!token()&&(window.ffDemoAuth?.enabled||storage.get('ff_demo_mode',false)));
     try{
-      await api('/health'); backendReady=true; backendStatus();
-      if(token()){
-        try{const me=await api('/api/auth/me');currentUser={id:me.id,name:me.name,contact:me.phone,role:me.role,farmerStatus:me.farmer_status||'not_applicable',preferredLanguage:me.preferred_language||'en',farmName:me.farm_name||'',signedInAt:new Date().toISOString()};storage.set('ff_user',currentUser);updateProfileUI();}catch(_){storage.remove('ff_access_token');currentUser=null;storage.remove('ff_user');}
+      await api('/health');
+      backendReady=true;
+      backendStatus();
+
+      // Demo sessions use a browser-local token, not a Supabase access token.
+      // Never send that local marker to /api/auth/me or protected API routes.
+      if(token()&&!localDemo){
+        try{
+          const me=await api('/api/auth/me');
+          currentUser={
+            id:me.id,
+            name:me.name,
+            contact:me.phone,
+            role:me.role,
+            farmerStatus:me.farmer_status||'not_applicable',
+            preferredLanguage:me.preferred_language||'en',
+            farmName:me.farm_name||'',
+            signedInAt:new Date().toISOString()
+          };
+          storage.set('ff_user',currentUser);
+          updateProfileUI();
+        }catch(_){
+          storage.remove('ff_access_token');
+          currentUser=null;
+          storage.remove('ff_user');
+        }
       }
-      await syncProducts();
-      if(token()){await Promise.allSettled([syncCart(),syncAddresses(),syncOrders(),syncNotifications()]);}
+
+      // Do not replace the local starter catalogue with an empty live catalogue
+      // while the visitor is using frontend demo mode.
+      if(keepLocalCatalog){
+        renderHome();renderMarketplace();renderCategories();renderFarmers();
+      }else{
+        await syncProducts();
+      }
+
+      // Only real Supabase sessions may sync private customer/farmer data.
+      if(token()&&!localDemo&&currentUser){
+        await Promise.allSettled([syncCart(),syncAddresses(),syncOrders(),syncNotifications()]);
+      }
       toast('Connected to AgriNex backend');
-    }catch(e){backendReady=false;backendStatus();}
-    finally{syncing=false}
+    }catch(e){
+      backendReady=false;
+      backendStatus();
+      console.warn('[AgriNex] Backend startup/synchronization failed:',e?.message||e);
+    }finally{
+      syncing=false;
+    }
   }
   window.ffBackend={boot:bootBackend,isReady:()=>backendReady,syncProducts,syncCart,syncOrders,syncNotifications,syncAddresses};
 
@@ -2739,7 +2779,9 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   async function loadPublicProducts(){
     // Frontend-only demo mode must keep its local starter catalogue.
     // The API may return an empty array and would otherwise overwrite seeded products.
-    if(window.ffDemoAuth?.enabled || storage.get('ff_demo_mode',false)){
+    const localDemo=currentUser?.demoMode===true;
+    const guestDemo=!token()&&(window.ffDemoAuth?.enabled||storage.get('ff_demo_mode',false));
+    if(localDemo||guestDemo){
       renderHome();renderMarketplace();renderCategories();renderFarmers();
       return products;
     }
@@ -3284,8 +3326,10 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   window.renderCheckout=function(){
     ['st1','st2','st3','st4'].forEach((id,i)=>$(id)?.classList.toggle('on',i+1===checkoutStep));
     const panel=$('checkoutPanel');if(!panel)return;
+    const isLocalDemo=currentUser?.demoMode===true;
     if(checkoutStep===1){
-      panel.innerHTML='<h3>Review your basket</h3><p class="small" style="margin-top:5px">'+cart.length+' product line(s)</p><div style="margin-top:12px">'+cart.map(c=>'<div class="ps-row"><span>'+esc(c.name)+' ×'+esc(c.qty)+' '+esc(c.unit)+'</span><b>'+money(c.price*c.qty)+'</b></div>').join('')+'</div><div class="ps-row"><b>Subtotal</b><b>'+money(cart.reduce((n,c)=>n+Number(c.price)*Number(c.qty),0))+'</b></div><div class="api-note">The server checks the latest stock and price before creating an order.</div><div class="modal-actions"><button class="btn btn-primary" onclick="checkoutStep=2;renderCheckout()">Continue to address →</button></div>';
+      const lines=cart.map(c=>'<div class="ps-row"><span>'+esc(c.name)+' ×'+esc(c.qty)+' '+esc(c.unit)+'</span><b>'+money(c.price*c.qty)+'</b></div>').join('');
+      panel.innerHTML='<h3>Review your basket</h3><p class="small" style="margin-top:5px">'+cart.length+' product line(s)</p><div style="margin-top:12px">'+lines+'</div><div class="ps-row"><b>Subtotal</b><b>'+money(cart.reduce((n,c)=>n+Number(c.price)*Number(c.qty),0))+'</b></div><div class="api-note">'+(isLocalDemo?'DEMO MODE: This checkout uses sample data saved only in this browser. No real payment, SMS or delivery booking will occur.':'The server checks the latest stock and price before creating an order.')+'</div><div class="modal-actions"><button class="btn btn-primary" onclick="checkoutStep=2;renderCheckout()">Continue to address →</button></div>';
       return;
     }
     if(checkoutStep===2){
@@ -3293,10 +3337,22 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
         panel.innerHTML='<h3>Sign in to continue</h3><p class="small">Save your own delivery address to place an order.</p><button class="btn btn-primary" style="margin-top:12px" onclick="openAuthPortal(&quot;customer&quot;)">Sign in as customer</button>';
         return;
       }
-      panel.innerHTML='<h3>Delivery address</h3><div class="address-grid">'+(addresses||[]).map((a,i)=>'<div class="address-card '+(i===selectedAddress?'sel':'')+'" onclick="selectedAddress='+i+';renderCheckout()"><b>📍 '+esc(a.label)+'</b><p class="small" style="margin-top:4px">'+esc(a.name)+' · '+esc(a.mobile)+'<br>'+esc(a.text)+', '+esc(a.city)+', '+esc(a.state)+' · '+esc(a.pin)+(a.email?'<br>'+esc(a.email):'')+'</p></div>').join('')+'</div>'+(addresses.length?'':'<div class="api-note">You have not saved a delivery address yet.</div>')+'<div class="api-note">Add an email address to delivery details if you may book a courier shipment later.</div><button class="btn btn-light" style="margin-top:10px" onclick="openModal(&quot;addressModal&quot;)">＋ Add delivery address</button><div class="modal-actions"><button class="btn btn-light" onclick="checkoutStep=1;renderCheckout()">← Back</button><button class="btn btn-primary" '+(addresses.length?'':'disabled')+' onclick="checkoutStep=3;renderCheckout()">Continue →</button></div>';
+      const cards=(addresses||[]).map((a,i)=>'<div class="address-card '+(i===selectedAddress?'sel':'')+'" onclick="selectedAddress='+i+';renderCheckout()"><b>📍 '+esc(a.label||'Delivery address')+(a.demo?' · Demo':'')+'</b><p class="small" style="margin-top:4px">'+esc(a.name||'')+' · '+esc(a.mobile||'')+'<br>'+esc(a.text||'')+', '+esc(a.city||'')+', '+esc(a.state||'')+' · '+esc(a.pin||'')+(a.email?'<br>'+esc(a.email):'')+'</p></div>').join('');
+      const sampleButton=isLocalDemo?'<button class="btn btn-soft" style="margin-top:10px" onclick="useDemoAddress()">Use sample demo address</button>':'';
+      panel.innerHTML='<h3>Delivery address</h3><div class="address-grid">'+cards+'</div>'+(addresses.length?'':'<div class="api-note">You have not saved a delivery address yet.</div>')+(isLocalDemo?'<div class="api-note">Demo mode: addresses are stored in this browser only.</div>':'<div class="api-note">Add an email address to delivery details if you may book a courier shipment later.</div>')+sampleButton+'<button class="btn btn-light" style="margin-top:10px" onclick="openModal(&quot;addressModal&quot;)">＋ Add delivery address</button><div class="modal-actions"><button class="btn btn-light" onclick="checkoutStep=1;renderCheckout()">← Back</button><button class="btn btn-primary" '+(addresses.length?'':'disabled')+' onclick="checkoutStep=3;renderCheckout()">Continue →</button></div>';
       return;
     }
     if(checkoutStep===3){
+      if(isLocalDemo){
+        const methods=[
+          {id:'DEMO_UPI',title:'UPI · Demo',note:'Simulated selection only. No UPI app opens.'},
+          {id:'DEMO_CARD',title:'Card · Demo',note:'No card details are requested or stored.'},
+          {id:'COD',title:'Cash on Delivery',note:'Sample COD order. No real delivery is arranged.'}
+        ];
+        const options=methods.map(m=>'<button type="button" class="pay-option '+(selectedPayment===m.id?'sel':'')+'" aria-pressed="'+(selectedPayment===m.id)+'" onclick="selectedPayment=\''+m.id+'\';renderCheckout()"><b>'+m.title+'</b><span class="small" style="display:block;margin-top:4px">'+m.note+'</span></button>').join('');
+        panel.innerHTML='<h3>Demo payment</h3><div class="pay-grid">'+options+'</div><div class="api-note">DEMO MODE: Choosing a method only records your selection in this browser. No real payment is taken and no payment provider is contacted.</div><div class="modal-actions"><button class="btn btn-light" onclick="checkoutStep=2;renderCheckout()">← Back</button><button class="btn btn-primary" onclick="placeOrder()">Place demo order →</button></div>';
+        return;
+      }
       const razorpayOption=window.ffPaymentConfiguration?.razorpayTest
         ? '<div class="pay-option '+(selectedPayment==='RAZORPAY_TEST'?'sel':'')+'" onclick="selectedPayment=&quot;RAZORPAY_TEST&quot;;renderCheckout()"><b>Razorpay · Test mode</b><span class="small" style="display:block;margin-top:4px">Test transactions only. No real money is collected.</span></div>'
         : '';
@@ -3304,10 +3360,46 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
       panel.innerHTML='<h3>Payment method</h3><div class="pay-grid"><div class="pay-option '+(codSelected?'sel':'')+'" onclick="selectedPayment=&quot;COD&quot;;renderCheckout()"><b>Cash on Delivery</b><span class="small" style="display:block;margin-top:4px">Collection must be confirmed separately.</span></div>'+razorpayOption+'</div><div class="api-note">'+(window.ffPaymentConfiguration?.razorpayTest?'Razorpay is connected in test mode only.':'Online gateway checkout is hidden until test credentials and a server-side verification key are configured.')+' A payment is never considered successful until the server verifies the provider signature and captured transaction.</div><div class="modal-actions"><button class="btn btn-light" onclick="checkoutStep=2;renderCheckout()">← Back</button><button class="btn btn-primary" onclick="placeOrder()">'+(codSelected?'Place COD order →':'Continue to test payment →')+'</button></div>';
       return;
     }
-    if(window.ffLastPaymentPending){
+    if(window.ffLastOrderIsDemo){
+      panel.innerHTML='<div style="text-align:center;padding:24px 10px"><div style="font-size:52px">✅</div><h2>Demo order placed successfully</h2><p class="small" style="margin-top:7px">The complete checkout flow worked in demo mode. This order is stored only in this browser.</p><div class="api-note" style="margin-top:15px">Order '+esc(window.ffLastOrderNumber||'')+' · '+esc(window.ffLastOrderPaymentLabel||'Demo payment')+'<br>No money was charged. No real delivery was requested.</div><button class="btn btn-primary" style="margin-top:15px" onclick="showPage(&quot;orders&quot;)">View demo orders</button><button class="btn btn-light" style="margin-top:10px" onclick="showPage(&quot;marketplace&quot;)">Continue shopping</button></div>';
+    }else if(window.ffLastPaymentPending){
       panel.innerHTML='<div style="text-align:center;padding:24px 10px"><div style="font-size:52px">⏳</div><h2>Payment not yet confirmed</h2><p class="small" style="margin-top:7px">Your order has been saved, but AgriNex has not verified a captured payment. Do not place the same order again. Refresh order history to see the latest gateway confirmation.</p><div class="api-note" style="margin-top:15px">Order '+esc(window.ffLastOrderNumber||'')+' · Status: awaiting payment reconciliation</div><button class="btn btn-primary" style="margin-top:15px" onclick="showPage(&quot;orders&quot;)">Check my orders</button></div>';
     }else{
       panel.innerHTML='<div style="text-align:center;padding:24px 10px"><div style="font-size:52px">✅</div><h2>Order sent to the farmer</h2><p class="small" style="margin-top:7px">Your order has been recorded. The farmer must confirm it before preparation begins.</p><div class="api-note" style="margin-top:15px">Order '+esc(window.ffLastOrderNumber||'')+' · Payment: Cash on Delivery · Collection pending</div><button class="btn btn-primary" style="margin-top:15px" onclick="showPage(&quot;orders&quot;)">View my orders</button></div>';
+    }
+  };
+
+  window.useDemoAddress=function(){
+    // The button is rendered only for a local demo session. Validate the session,
+    // but do not block it because an older saved profile uses a legacy role label.
+    if(currentUser?.demoMode!==true){
+      toast('Please sign in with the customer demo account first.');
+      return;
+    }
+    if(!Array.isArray(addresses)) addresses=[];
+    const sample={
+      id:'demo-address-local',
+      label:'Demo sample address',
+      name:currentUser.name||'Demo Customer',
+      mobile:currentUser.contact||'9999999999',
+      email:'demo@example.invalid',
+      text:'Demo Street, Test Layout',
+      city:'Coimbatore',
+      state:'Tamil Nadu',
+      pin:'641001',
+      demo:true
+    };
+    const existing=addresses.findIndex(a=>a&&a.demo===true);
+    if(existing>=0) addresses[existing]=sample;
+    else addresses.push(sample);
+    selectedAddress=addresses.findIndex(a=>a&&a.id==='demo-address-local');
+    try{
+      persist();
+      renderCheckout();
+      toast('Sample address selected. You can continue to payment.');
+    }catch(error){
+      toast('Could not save the sample address in this browser. Check browser storage settings.');
+      console.error('AgriNex demo address save failed:',error);
     }
   };
 
@@ -3327,6 +3419,81 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
     if(!cart.length){toast('Your cart is empty.');return;}
     if(!isCustomer()){window.openAuthPortal?.('customer');toast('Sign in as a customer before placing an order.');return;}
     const address=addresses[selectedAddress];
+    if(currentUser?.demoMode===true){
+      if(!address){checkoutStep=2;renderCheckout();toast('Choose or add a delivery address first.');return;}
+      if(window.ffDemoOrderPending)return;
+      window.ffDemoOrderPending=true;
+      const button=$('#checkoutPanel .btn-primary');
+      if(button){button.disabled=true;button.textContent='Creating demo order…';}
+      try{
+        const snapshot=cart.map(c=>{
+          const p=products.find(x=>String(x.id)===String(c.id))||c;
+          const qty=Math.max(1,Math.floor(Number(c.qty)||1));
+          if(!p||Number(p.stock)<qty)throw new Error((c.name||'A product')+' is no longer available in that quantity.');
+          return {
+            productId:p.id,
+            name:p.name,
+            farmerId:p.farmerId||('farmer-'+String(p.farmer||'demo').toLowerCase().replace(/\\W+/g,'-')),
+            farmer:p.farmer||'Demo farmer',
+            qty,
+            unit:p.unit||'unit',
+            price:Number(p.price)||0,
+            market:Number(p.market||p.price)||0
+          };
+        });
+        if(!snapshot.length)throw new Error('Your cart is empty.');
+        snapshot.forEach(item=>{
+          const p=products.find(x=>String(x.id)===String(item.productId));
+          if(p)p.stock=Math.max(0,Number(p.stock)-item.qty);
+        });
+        const subtotal=snapshot.reduce((sum,item)=>sum+item.price*item.qty,0);
+        const delivery=subtotal>=500?0:40;
+        const id='#DEMO'+Date.now().toString().slice(-8);
+        const paymentLabel=selectedPayment==='DEMO_UPI'?'UPI (simulated)':selectedPayment==='DEMO_CARD'?'Card (simulated)':'Cash on Delivery (demo)';
+        const order={
+          id,
+          orderItems:snapshot,
+          items:snapshot.map(item=>item.name+' ×'+item.qty).join(' + '),
+          subtotal,
+          delivery,
+          total:subtotal+delivery,
+          address:{...address},
+          payment:paymentLabel,
+          paymentStatus:selectedPayment==='COD'?'COD — not collected':'Simulated — not paid',
+          status:'Order Placed',
+          eta:'Demo estimate only · no delivery booked',
+          created:new Date().toLocaleString('en-IN'),
+          stockRestored:false,
+          demoMode:true
+        };
+        orders.unshift(order);
+        notifications.unshift({icon:'✅',title:'Demo order placed',text:id+' was created locally. No payment or delivery was made.',unread:true});
+        cart=[];
+        persist();
+        persistNotifications();
+        updateBadges();
+        window.ffLastOrderNumber=id;
+        window.ffLastPaymentPending=false;
+        window.ffLastOrderIsDemo=true;
+        window.ffLastOrderPaymentLabel=paymentLabel;
+        checkoutStep=4;
+        trackingIndex=0;
+        renderCheckout();
+        renderInventory();
+        renderMarketplace();
+        renderOrders();
+        renderTracking();
+        renderNotifications();
+        toast('Demo order created. No real payment was taken.');
+      }catch(error){
+        toast(error.message||'Demo checkout could not be completed.');
+      }finally{
+        window.ffDemoOrderPending=false;
+        if(button){button.disabled=false;button.textContent='Place demo order →';}
+      }
+      return;
+    }
+    window.ffLastOrderIsDemo=false;
     if(!address?.id){checkoutStep=2;renderCheckout();toast('Choose or save a delivery address first.');return;}
     const items=cart.map(c=>({product_id:c.serverId||String(c.id||'').replace(/^api-/,''),quantity:Number(c.qty)}));
     if(items.some(x=>!x.product_id||!Number.isFinite(x.quantity)||x.quantity<=0)){toast('Your cart contains an invalid product. Refresh the cart and try again.');return;}
@@ -3992,6 +4159,8 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   const ACCOUNTS_KEY = 'ff_demo_accounts';
   const DEMO_MODE_KEY = 'ff_demo_mode';
   const pending = { customer:null, farmer:null };
+  const DEMO_SHARED_PHONE = '9999999999';
+  const DEMO_SHARED_PASSWORD = 'AgriNexDemo@123';
   const $ = (id) => document.getElementById(id);
 
   function accounts(){
@@ -4003,42 +4172,53 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   // Preloaded local-only demo accounts for the project walkthrough.
   // Credentials are represented as salted SHA-256 digests, never stored as plaintext.
   function seedDemoAccounts(){
-    const seedVersion = 'agrinex-demo-accounts-v1';
+    const seedVersion = 'agrinex-demo-accounts-v2';
     if(storage.get('ff_demo_seed_version','') === seedVersion) return;
 
     const seeded = [
       {
         id:'demo-customer-giriprasath',
         name:'Giriprasath',
-        phone:'9988776655',
+        phone:DEMO_SHARED_PHONE,
         role:'customer',
         farmName:'',
         passwordSalt:'agrinex-demo-customer-2026',
-        passwordDigest:'d4c25d4d414ad21fe976ff030c82174cf5ce07b1263dee68dfdde72015c9c696',
+        passwordDigest:'05adff0013dafe9a46b7026a8fb8d89911fb2a4a153ef92e825fc7e0576cb29f',
         createdAt:'2026-11-24T00:00:00.000Z'
       },
       {
         id:'demo-farmer-dharshan',
         name:'Dharshan',
-        phone:'9977886655',
+        phone:DEMO_SHARED_PHONE,
         role:'farmer',
         farmName:'dharshan farms',
         passwordSalt:'agrinex-demo-farmer-2026',
-        passwordDigest:'4caad21b944f810b60b4b097cc329fb0d83b398ad6ae2289681740aebb99a6b0',
+        passwordDigest:'a6d13ca1fd0f5fb9dd9b9c96902e5d415cb49e0dd65f808bd145c69bb92f2bc7',
         createdAt:'2026-11-24T00:00:00.000Z'
       }
     ];
 
-    const rows = accounts();
-    for(const account of seeded){
-      const index = rows.findIndex(item => item.phone === account.phone);
-      if(index >= 0) rows[index] = account;
-      else rows.push(account);
-    }
+    const seededIds = new Set(seeded.map(account => account.id));
+    const rows = accounts().filter(account => !seededIds.has(account.id));
+    rows.push(...seeded);
     saveAccounts(rows);
     storage.set('ff_demo_seed_version',seedVersion);
   }
   seedDemoAccounts();
+
+  // Preserve the existing server-backed authentication and farmer handlers.
+  // The demo account is an optional local path, never a replacement for real accounts.
+  const backendHandlers = {
+    setAuthMode: window.setAuthMode,
+    authRegister: window.authRegister,
+    authVerify: window.authVerify,
+    authResend: window.authResend,
+    authLogin: window.authLogin,
+    logout: window.logoutDemo,
+    loadFarmerDashboard: window.loadFarmerDashboard,
+    loadFarmerInventory: window.loadFarmerInventory,
+    addProduct: window.addProduct
+  };
   function setStatus(role, mode, message, ok){
     const node = $(role + (mode === 'register' ? 'Register' : 'Login') + 'Status');
     if(node){ node.textContent = message || ''; node.classList.toggle('ok', !!ok); }
@@ -4146,131 +4326,93 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   }
 
   window.setAuthMode = function(role, mode){
-    if(!['customer','farmer'].includes(role) || !['login','register'].includes(mode)) return;
-    const prefix = role === 'customer' ? 'customer' : 'farmer';
-    $(prefix + 'LoginForm').hidden = mode !== 'login';
-    $(prefix + 'RegisterForm').hidden = mode !== 'register';
-    $(prefix + 'LoginTab').classList.toggle('active', mode === 'login');
-    $(prefix + 'RegisterTab').classList.toggle('active', mode === 'register');
-    showSignupOtp(role, pending[role] ? 'otp' : 'form');
-    setStatus(role,'login','',false);
-    setStatus(role,'register','',false);
-    setOtpStatus(role,'',false);
+    if(typeof backendHandlers.setAuthMode === 'function'){
+      return backendHandlers.setAuthMode(role,mode);
+    }
   };
 
   window.authRegister = async function(event, role){
-    event?.preventDefault();
-    if(!['customer','farmer'].includes(role)) return false;
-    const prefix = role === 'customer' ? 'customer' : 'farmer';
-    const name = ($(prefix + 'RegisterName')?.value || '').trim();
-    const phone = phoneDigits($(prefix + 'RegisterPhone')?.value);
-    const password = $(prefix + 'RegisterPassword')?.value || '';
-    const farmName = role === 'farmer' ? ( $('farmerRegisterFarm')?.value || '').trim() : '';
-    setStatus(role,'register','',false);
-    setOtpStatus(role,'',false);
-
-    if(name.length < 2){ setStatus(role,'register','Enter your full name.',false); return false; }
-    if(!/^[0-9]{10}$/.test(phone)){ setStatus(role,'register','Enter a valid 10-digit mobile number.',false); return false; }
-    if(password.length < 8){ setStatus(role,'register','Choose a password with at least 8 characters.',false); return false; }
-    if(role === 'farmer' && !farmName){ setStatus(role,'register','Enter your farm name.',false); return false; }
-    if(!window.crypto?.subtle){ setStatus(role,'register','Open AgriNex over HTTPS or localhost to use demo sign-in.',false); return false; }
-
-    const existing = accounts().find(item => item.phone === phone);
-    if(existing){
-      setStatus(role,'register','This mobile number already has a demo account. Select Sign in instead.',false);
+    const prefix=role==='customer'?'customer':'farmer';
+    const phone=phoneDigits($(prefix+'RegisterPhone')?.value);
+    if(phone===DEMO_SHARED_PHONE){
+      event?.preventDefault();
+      setStatus(role,'register','This number is reserved for the shared demo login. Choose Sign in instead.',false);
       return false;
     }
-
-    const otp = randomOtp();
-    pending[role] = { role, name, phone, password, farmName, otp };
-    showSignupOtp(role,'otp');
-    displayOtp(role,otp);
-    setOtpStatus(role,'Demo verification code generated on this page. No SMS was sent.',true);
-    $(prefix + 'RegisterOtpCode')?.focus();
+    if(typeof backendHandlers.authRegister === 'function'){
+      return backendHandlers.authRegister(event,role);
+    }
+    event?.preventDefault();
+    setStatus(role,'register','Live registration is not available in this build.',false);
     return false;
   };
 
   window.authVerify = async function(event, role){
-    event?.preventDefault();
-    const item = pending[role];
-    if(!item){ setOtpStatus(role,'Start account creation first.',false); return false; }
-    const prefix = role === 'customer' ? 'customer' : 'farmer';
-    const entered = ($(prefix + 'RegisterOtpCode')?.value || '').trim();
-    if(entered !== item.otp){
-      setOtpStatus(role,'That demo code does not match. Check the code displayed above.',false);
-      return false;
+    if(typeof backendHandlers.authVerify === 'function'){
+      return backendHandlers.authVerify(event,role);
     }
-    const salt = randomSalt();
-    const digest = await passwordDigest(item.password,salt);
-    const account = {
-      id: crypto.randomUUID(),
-      name: item.name,
-      phone: item.phone,
-      role: item.role,
-      farmName: item.farmName || '',
-      passwordSalt: salt,
-      passwordDigest: digest,
-      createdAt: new Date().toISOString()
-    };
-    const rows = accounts();
-    rows.push(account);
-    saveAccounts(rows);
-    pending[role] = null;
-    $(prefix + 'RegisterForm')?.reset();
-    showSignupOtp(role,'form');
-    setStatus(role,'register','',false);
-    setOtpStatus(role,'',false);
-    finishDemoSignIn(account,'register');
+    event?.preventDefault();
+    setOtpStatus(role,'Live verification is not available in this build.',false);
     return false;
   };
 
   window.authResend = function(role){
-    const item = pending[role];
-    if(!item){ setOtpStatus(role,'Start account creation first.',false); return; }
-    item.otp = randomOtp();
-    displayOtp(role,item.otp);
-    setOtpStatus(role,'New demo code generated. No SMS was sent.',true);
+    if(typeof backendHandlers.authResend === 'function'){
+      return backendHandlers.authResend(role);
+    }
+    setOtpStatus(role,'Live OTP resend is not available in this build.',false);
   };
 
   window.authLogin = async function(event, role){
     event?.preventDefault();
     if(!['customer','farmer'].includes(role)) return false;
-    const prefix = role === 'customer' ? 'customer' : 'farmer';
-    const phone = phoneDigits($(prefix + 'LoginPhone')?.value);
-    const password = $(prefix + 'LoginPassword')?.value || '';
-    setStatus(role,'login','',false);
-    if(!/^[0-9]{10}$/.test(phone)){ setStatus(role,'login','Enter a valid 10-digit mobile number.',false); return false; }
-    if(password.length < 8){ setStatus(role,'login','Enter your password (at least 8 characters).',false); return false; }
-    setBusy(role,'login',true);
-    try{
-      const account = accounts().find(item => item.phone === phone && item.role === role);
-      if(!account){
-        const anotherRole = accounts().find(item => item.phone === phone);
-        throw new Error(anotherRole
-          ? 'This mobile number belongs to a ' + anotherRole.role + ' demo account. Choose the matching account type.'
-          : 'No demo account found for this number. Select Create account first.');
+    const prefix=role==='customer'?'customer':'farmer';
+    const phone=phoneDigits($(prefix+'LoginPhone')?.value);
+    const password=$(prefix+'LoginPassword')?.value||'';
+    const demoAccount=accounts().find(item=>item.phone===phone&&item.role===role);
+
+    // Only the reserved demo mobile number uses browser-local demo authentication.
+    if(demoAccount){
+      setStatus(role,'login','',false);
+      if(password.length<8){
+        setStatus(role,'login','Enter the demo password (at least 8 characters).',false);
+        return false;
       }
-      const digest = await passwordDigest(password,account.passwordSalt);
-      if(digest !== account.passwordDigest) throw new Error('Incorrect mobile number or password.');
-      finishDemoSignIn(account,'login');
-    }catch(error){
-      setStatus(role,'login',error.message || 'Unable to sign in.',false);
-    }finally{
-      setBusy(role,'login',false);
+      setBusy(role,'login',true);
+      try{
+        const digest=await passwordDigest(password,demoAccount.passwordSalt);
+        if(digest!==demoAccount.passwordDigest) throw new Error('Incorrect demo mobile number or password.');
+        finishDemoSignIn(demoAccount,'login');
+      }catch(error){
+        setStatus(role,'login',error.message||'Unable to sign in.',false);
+      }finally{
+        setBusy(role,'login',false);
+      }
+      return false;
     }
+
+    // All non-demo credentials continue through the existing Supabase-backed API handler.
+    if(typeof backendHandlers.authLogin==='function'){
+      return backendHandlers.authLogin(event,role);
+    }
+    setStatus(role,'login','Live sign-in is not available in this build.',false);
     return false;
   };
 
   window.logoutDemo = function(){
+    if(currentUser?.demoMode!==true && typeof backendHandlers.logout==='function'){
+      return backendHandlers.logout();
+    }
     storage.remove('ff_access_token');
     storage.remove(DEMO_MODE_KEY);
-    currentUser = null;
+    currentUser=null;
     storage.set('ff_user',null);
-    if(typeof loadState === 'function') loadState();
-    if(typeof updateProfileUI === 'function') updateProfileUI(true);
-    if(typeof closeModals === 'function') closeModals();
+    if(typeof loadState==='function') loadState();
+    if(typeof updateProfileUI==='function') updateProfileUI(true);
+    if(typeof closeModals==='function') closeModals();
     toast('Signed out of the local demo account.');
   };
+
   window.authSignOutAndSwitch = function(){
     window.logoutDemo();
     window.openAuthPortal('choose');
@@ -4278,108 +4420,225 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
 
   // In demo mode, farmer tools and product listings stay local and never call the API.
   window.loadFarmerDashboard = async function(){
-    if(!currentUser || currentUser.role !== 'farmer') return;
-    currentUser.farmerStatus = 'approved';
-    currentUser.farmName = currentUser.farmName || 'Demo Farm';
+    if(currentUser?.demoMode!==true){
+      return backendHandlers.loadFarmerDashboard?.();
+    }
+    if(!currentUser || currentUser.role!=='farmer') return;
+    currentUser.farmerStatus='approved';
+    currentUser.farmName=currentUser.farmName||'Demo Farm';
     storage.set('ff_user',currentUser);
-    if(typeof renderFarmerStatus === 'function') renderFarmerStatus();
-    if(typeof renderFarmer === 'function') renderFarmer();
-    if(typeof renderInventory === 'function') renderInventory();
+    if(typeof renderFarmerStatus==='function') renderFarmerStatus();
+    if(typeof renderFarmer==='function') renderFarmer();
+    if(typeof renderInventory==='function') renderInventory();
   };
+
   window.loadFarmerInventory = async function(){
-    if(!currentUser || currentUser.role !== 'farmer') return [];
-    if(typeof renderInventory === 'function') renderInventory();
-    return products.filter(p => p.farmerId === 'farmer-' + currentUser.contact);
+    if(currentUser?.demoMode!==true){
+      return backendHandlers.loadFarmerInventory?.()||[];
+    }
+    if(!currentUser || currentUser.role!=='farmer') return [];
+    const own=products.filter(p=>p.demoOnly===true&&p.farmerId==='farmer-'+currentUser.contact);
+    if(typeof window.renderInventory==='function') window.renderInventory();
+    return own;
   };
+
+  // In demo mode, a farmer sees and edits only products they created.
+  // The public marketplace still reads the shared local catalogue so customers
+  // can discover the farmer's demo listings after switching roles in this browser.
+  // Keep the original server-backed renderer intact for real Supabase accounts.
+  const originalDemoInventoryRenderer=window.renderInventory;
+  // Demo inventory is rendered directly from this farmer's browser-local listings.
+  // Do not call the server-backed inventory wrapper with a DEMO-LOCAL-ONLY token.
+  window.renderInventory=function(){
+    if(currentUser?.demoMode===true&&currentUser.role==='farmer'){
+      const own=products.filter(p=>p.demoOnly===true&&p.farmerId==='farmer-'+currentUser.contact);
+      const table=$('inventoryTable');
+      if(!table)return;
+      if(!own.length){
+        table.innerHTML='<tr><td colspan="6" class="small">No demo listings yet. Use “Add product” to create your first listing. It will be visible to the customer demo account in this browser.</td></tr>';
+        return;
+      }
+      table.innerHTML=own.map(p=>{
+        const status=p.stock<=0?'Out of stock':p.stock<=20?'Low stock':'Active';
+        const statusClass=p.stock<=0?'bad':p.stock<=20?'warn':'ok';
+        return '<tr>'+
+          '<td>🌱 '+safe(p.name)+'<br><small>'+safe(p.category||'Produce')+'</small></td>'+
+          '<td>₹'+Number(p.price||0).toLocaleString('en-IN')+'/'+safe(p.unit||'kg')+'</td>'+
+          '<td>'+Number(p.stock||0)+'</td>'+
+          '<td><span class="status '+statusClass+'">'+status+'</span></td>'+
+          '<td>₹'+(Number(p.price||0)*Number(p.stock||0)).toLocaleString('en-IN')+'</td>'+
+          '<td><button class="btn btn-light" style="padding:6px 8px;font-size:8px" onclick="restockById(\''+String(p.id).replace(/\\'/g,'')+'\')">+10 stock</button> '+
+          '<button class="btn btn-soft" style="padding:6px 8px;font-size:8px" onclick="editProductById(\''+String(p.id).replace(/\\'/g,'')+'\')">Edit</button> '+
+          '<button class="btn btn-danger" style="padding:6px 8px;font-size:8px" onclick="deleteProductById(\''+String(p.id).replace(/\\'/g,'')+'\')">Delete</button></td>'+
+        '</tr>';
+      }).join('');
+      return;
+    }
+    // Real Supabase accounts retain the exact renderer that existed before demo overrides.
+    return originalDemoInventoryRenderer?.();
+  };
+
+  // Demo orders are shared locally between customer and farmer roles.
+  // Only show a demo farmer orders containing at least one of their listings.
+  window.advanceDemoFarmerOrder=function(orderId){
+    if(currentUser?.demoMode!==true||currentUser.role!=='farmer'){
+      toast('Sign in to the demo farmer account to update demo orders.');
+      return;
+    }
+    const order=orders.find(o=>String(o.id)===String(orderId)&&o.demoMode===true);
+    const ownerId='farmer-'+currentUser.contact;
+    if(!order||(order.orderItems||[]).some(item=>item.farmerId!==ownerId)){
+      toast('This order does not belong to your demo farm.');
+      return;
+    }
+    const states=['Order Placed','Confirmed','Preparing','Picked Up','Out for Delivery','Delivered'];
+    const currentIndex=states.indexOf(order.status);
+    if(currentIndex<0||currentIndex===states.length-1){
+      toast('This demo order has no further status updates.');
+      return;
+    }
+    order.status=states[currentIndex+1];
+    order.eta=order.status==='Delivered'?'Delivered · demo only':'Demo status: '+order.status;
+    persist();
+    notifications.unshift({
+      icon:'📦',
+      title:'Demo order updated',
+      text:order.id+' is now '+order.status+'. This is a browser-only simulation.',
+      unread:true
+    });
+    persistNotifications();
+    renderFarmerOrdersTable();
+    renderFarmer();
+    renderOrders();
+    renderTracking();
+    renderNotifications();
+    toast('Demo order updated: '+order.status);
+  };
+
+  const originalDemoFarmerOrdersRenderer=window.renderFarmerOrdersTable;
+  window.renderFarmerOrdersTable=function(){
+    if(currentUser?.demoMode!==true||currentUser.role!=='farmer'){
+      return originalDemoFarmerOrdersRenderer?.();
+    }
+    const ownerId='farmer-'+currentUser.contact;
+    const ownOrders=orders.filter(order=>
+      order.demoMode===true&&
+      (order.orderItems||[]).some(item=>item.farmerId===ownerId)
+    );
+    const table=$('farmerOrdersTable');
+    if(!table)return;
+    if(!ownOrders.length){
+      table.innerHTML='<tr><td colspan="6" class="small">No demo orders for your farm yet. Add a product, switch to Customer, place a demo order, then sign back in as Farmer.</td></tr>';
+      return;
+    }
+    const nextStatus={'Order Placed':'Confirmed','Confirmed':'Preparing','Preparing':'Picked Up','Picked Up':'Out for Delivery','Out for Delivery':'Delivered'};
+    table.innerHTML=ownOrders.map(order=>{
+      const next=nextStatus[order.status];
+      return '<tr>'+
+        '<td>'+safe(order.id)+'</td>'+
+        '<td>'+safe(order.address?.name||'Demo Customer')+'</td>'+
+        '<td>'+safe(order.items||'Fresh produce')+'</td>'+
+        '<td>₹'+Number(order.total||0).toLocaleString('en-IN')+'</td>'+
+        '<td><span class="status '+(order.status==='Delivered'?'ok':'warn')+'">'+safe(order.status)+'</span></td>'+
+        '<td>'+(next?'<button class="btn btn-light" style="padding:6px 8px;font-size:8px" onclick="advanceDemoFarmerOrder(\''+String(order.id).replace(/\\'/g,'')+'\')">'+
+          (next==='Confirmed'?'Accept':next==='Preparing'?'Prepare':next==='Picked Up'?'Mark picked up':next==='Out for Delivery'?'Dispatch':'Mark delivered')+
+        '</button>':'—')+'</td>'+
+      '</tr>';
+    }).join('');
+  };
+
   window.addProduct = async function(){
-    if(!currentUser || currentUser.role !== 'farmer'){
+    if(currentUser?.demoMode!==true){
+      if(typeof backendHandlers.addProduct==='function') return backendHandlers.addProduct();
+      toast('Live product publishing is not available in this build.');
+      return;
+    }
+    if(!currentUser || currentUser.role!=='farmer'){
       toast('Sign in with a farmer demo account to add products.');
       return;
     }
-    const name = ($('newName')?.value || '').trim();
-    const price = Number($('newPrice')?.value);
-    const market = Number($('newMarket')?.value) || price;
-    const stock = Math.max(0, Number($('newStock')?.value) || 0);
-    const unit = $('newUnit')?.value || 'kg';
-    const image = ($('newImage')?.value || '').trim();
-    const category = $('newCategory')?.value || 'Vegetables';
-    if(!name || !(price > 0)){
+    const name=($('newName')?.value||'').trim();
+    const price=Number($('newPrice')?.value);
+    const market=Number($('newMarket')?.value)||price;
+    const stock=Math.max(0,Number($('newStock')?.value)||0);
+    const unit=$('newUnit')?.value||'kg';
+    const image=($('newImage')?.value||'').trim();
+    const category=$('newCategory')?.value||'Vegetables';
+    if(!name||!(price>0)){
       toast('Enter a product name and a valid selling price.');
       return;
     }
-    const product = {
-      id: makeId('P'),
-      name, category, price, market, stock, unit, image,
+    const product={
+      id:makeId('P'),name,category,price,market,stock,unit,image,
       description:'',
-      farmer: currentUser.farmName || currentUser.name,
-      farmerId:'farmer-' + currentUser.contact,
-      emoji:'🌱', rating:5, distance:1.2,
-      organic:category === 'Organic',
-      fresh:'Today', verified:false, harvest:0,
-      delivery:'Demo pickup', hours:1,
-      location:'', demoOnly:true
+      farmer:currentUser.farmName||currentUser.name,
+      farmerId:'farmer-'+currentUser.contact,
+      emoji:'🌱',rating:5,distance:1.2,
+      organic:category==='Organic',fresh:'Today',verified:false,harvest:0,
+      delivery:'Demo pickup',hours:1,location:'',demoOnly:true
     };
     products.unshift(product);
     closeModals();
-    if(typeof persist === 'function') persist();
-    if(typeof renderInventory === 'function') renderInventory();
-    if(typeof renderFarmer === 'function') renderFarmer();
-    if(typeof renderHome === 'function') renderHome();
-    if(typeof renderMarketplace === 'function') renderMarketplace();
-    toast(name + ' added to this browser’s demo inventory. It is not published online.');
+    if(typeof persist==='function') persist();
+    if(typeof renderInventory==='function') renderInventory();
+    if(typeof renderFarmer==='function') renderFarmer();
+    if(typeof renderHome==='function') renderHome();
+    if(typeof renderMarketplace==='function') renderMarketplace();
+    toast(name+' added to this browser’s demo inventory. It is not published online.');
   };
 
-  // Restore an existing local demo session without contacting the API.
+  // Restore only a valid local demo session. Never clear a real Supabase token
+  // because a stale demo-mode preference exists in browser storage.
   if(storage.get(DEMO_MODE_KEY,false)){
     const saved = storage.get('ff_user',null);
-    if(saved && saved.demoMode){
+    if(saved && saved.demoMode && ['customer','farmer'].includes(saved.role)){
       currentUser = saved;
       storage.set('ff_access_token','DEMO-LOCAL-ONLY-' + saved.id);
       if(typeof updateProfileUI === 'function') updateProfileUI();
     }else{
-      storage.set(DEMO_MODE_KEY,true);
-      storage.remove('ff_access_token');
+      storage.remove(DEMO_MODE_KEY);
+      // Preserve ff_access_token: it may belong to a real authenticated user.
     }
-  }else{
-    storage.set(DEMO_MODE_KEY,true);
   }
 
-  // Show the preloaded test account labels on both role screens.
+  // Show the same preloaded demo login on both role screens.
   [
-    {
-      role:'customer',
-      message:'Preloaded demo account: Giriprasath · 9988776655'
-    },
-    {
-      role:'farmer',
-      message:'Preloaded demo account: Dharshan · 9977886655 · dharshan farms'
-    }
+    { role:'customer', message:'Shared demo login: ' + DEMO_SHARED_PHONE },
+    { role:'farmer', message:'Shared demo login: ' + DEMO_SHARED_PHONE }
   ].forEach(item => {
     const view = $(item.role === 'customer' ? 'customerAuthPage' : 'farmerAuthPage');
     if(!view || view.querySelector('.ff-preloaded-demo-account')) return;
     const note = document.createElement('div');
     note.className = 'ff-demo-banner ff-preloaded-demo-account';
-    note.textContent = item.message + ' — sign in with the demo credentials supplied for this walkthrough.';
+    note.textContent = item.message + ' — focus either sign-in field to autofill the mobile number and password.';
     const loginForm = view.querySelector('#' + item.role + 'LoginForm');
     if(loginForm) view.insertBefore(note,loginForm);
   });
 
+  // Autofill the demo credentials only when the user focuses a sign-in field
+  // and both fields are still empty. Never overwrite credentials they started typing.
+  ['customer','farmer'].forEach(role => {
+    const prefix = role === 'customer' ? 'customer' : 'farmer';
+    const phoneInput = $(prefix + 'LoginPhone');
+    const passwordInput = $(prefix + 'LoginPassword');
+    const fillDemoCredentials = () => {
+      if(!phoneInput || !passwordInput) return;
+      if(phoneInput.value.trim() || passwordInput.value) return;
+      phoneInput.value = DEMO_SHARED_PHONE;
+      passwordInput.value = DEMO_SHARED_PASSWORD;
+    };
+    phoneInput?.addEventListener('focus', fillDemoCredentials);
+    passwordInput?.addEventListener('focus', fillDemoCredentials);
+  });
+
   // Replace misleading server/SMS instructions with explicit demo-mode notices.
   document.querySelectorAll('.auth-form-note').forEach(node => {
-    node.textContent = 'FRONTEND DEMO: No real SMS is sent. Demo OTP appears on this page. Accounts are saved only in this browser; do not use a real password.';
+    node.textContent = 'Demo access: focus either sign-in field to fill the shared demo credentials. Other registrations use AgriNex server authentication and require phone verification.';
   });
   const productNote = document.querySelector('#productModal .small');
   if(productNote) productNote.textContent = 'Frontend demo only. Products added here are saved in this browser and are not shared with other users.';
   const farmerNote = document.querySelector('#farmerAuthPage .auth-form-note');
-  if(farmerNote) farmerNote.textContent = 'Demo farmer access is enabled locally so you can test the dashboard and inventory. No real farmer verification is performed.';
-
-  if(window.ffBackend){
-    window.ffBackend.boot = async function(){
-      backendReady = false;
-      if(typeof backendStatus === 'function') backendStatus();
-      return { demoMode:true, backendConnected:false };
-    };
-  }
+  if(farmerNote) farmerNote.textContent = 'Use the shared demo login to explore the sample farmer dashboard. Real farmer registrations use server verification and remain pending approval.';
 
   window.ffDemoAuth = {
     enabled:true,
