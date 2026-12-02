@@ -61,6 +61,93 @@ class MarketplaceApiContractTests(unittest.TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 401)
 
+
+    def test_public_farmer_directory_uses_only_active_marketplace_products(self):
+        from unittest.mock import AsyncMock
+
+        rows = [
+            {
+                "farmer_id": "farmer-1",
+                "farmer": "Farmer One",
+                "farm": "Green Farm",
+                "verified": True,
+                "village": "Pollachi",
+                "district": "Coimbatore",
+            },
+            {
+                "farmer_id": "farmer-1",
+                "farmer": "Farmer One",
+                "farm": "Green Farm",
+                "verified": True,
+                "village": "Pollachi",
+                "district": "Coimbatore",
+            },
+            {
+                "farmer_id": "farmer-2",
+                "farmer": "Farmer Two",
+                "farm": "Sun Farm",
+                "verified": False,
+                "village": None,
+                "district": "Tiruppur",
+            },
+        ]
+        with patch("index.supabase_request", new=AsyncMock(return_value=rows)) as request:
+            response = self.client.get("/api/farmers")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(len(body), 2)
+        self.assertEqual(body[0]["id"], "farmer-1")
+        self.assertEqual(body[0]["product_count"], 2)
+        self.assertTrue(body[0]["verified"])
+        self.assertIsNone(body[0]["rating"])
+        request.assert_awaited_once()
+        self.assertEqual(request.await_args.kwargs["params"]["status"], "eq.active")
+        self.assertEqual(request.await_args.kwargs["params"]["stock"], "gt.0")
+
+    def test_public_farmer_profile_returns_only_public_active_listing_fields(self):
+        from unittest.mock import AsyncMock
+
+        farmer_id = "00000000-0000-0000-0000-000000000001"
+        rows = [
+            {
+                "id": "00000000-0000-0000-0000-000000000010",
+                "farmer_id": farmer_id,
+                "farmer": "Farmer One",
+                "farm": "Green Farm",
+                "verified": True,
+                "name": "Tomatoes",
+                "price": 30,
+                "unit": "kg",
+                "village": "Pollachi",
+                "district": "Coimbatore",
+            }
+        ]
+        with patch("index.supabase_request", new=AsyncMock(return_value=rows)) as request:
+            response = self.client.get(f"/api/farmers/{farmer_id}")
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["id"], farmer_id)
+        self.assertEqual(body["farm_name"], "Green Farm")
+        self.assertEqual(body["products"], [
+            {"id": rows[0]["id"], "name": "Tomatoes", "price": 30, "unit": "kg"}
+        ])
+        self.assertNotIn("phone", body)
+        self.assertNotIn("email", body)
+        request.assert_awaited_once()
+        self.assertEqual(request.await_args.kwargs["params"]["farmer_id"], f"eq.{farmer_id}")
+        self.assertEqual(request.await_args.kwargs["params"]["status"], "eq.active")
+
+    def test_public_farmer_profile_returns_404_without_active_listings(self):
+        from unittest.mock import AsyncMock
+
+        farmer_id = "00000000-0000-0000-0000-000000000001"
+        with patch("index.supabase_request", new=AsyncMock(return_value=[])):
+            response = self.client.get(f"/api/farmers/{farmer_id}")
+
+        self.assertEqual(response.status_code, 404)
+
     def test_farmer_write_routes_require_a_bearer_token(self):
         response = self.client.post("/api/farmer/verification", json={})
         self.assertEqual(response.status_code, 401)
