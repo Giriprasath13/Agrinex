@@ -39,6 +39,12 @@ const required = [
   ["demo order creation", "window.ffLastOrderIsDemo=true"],
   ["real API order path", "body:JSON.stringify({items,address_id:address.id,payment_method:paymentMethod})"],
   ["backend health check", "await api('/health')"],
+  ["real auth login preserved", "backendHandlers.authLogin(event,role)"],
+  ["real registration preserved", "backendHandlers.authRegister(event,role)"],
+  ["farmer sees own demo inventory", "products=allProducts.filter(p=>p.demoOnly===true&&p.farmerId==='farmer-'+currentUser.contact)"],
+  ["farmer demo order lifecycle", "window.advanceDemoFarmerOrder=function(orderId)"],
+  ["demo orders scoped to farmer", "order.demoMode===true&&"],
+  ["farmer demo order table", "window.renderFarmerOrdersTable=function()"],
 ];
 
 const failures = required.filter(([, needle]) => !html.includes(needle));
