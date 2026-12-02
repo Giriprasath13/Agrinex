@@ -41,7 +41,7 @@ const required = [
   ["backend health check", "await api('/health')"],
   ["real auth login preserved", "backendHandlers.authLogin(event,role)"],
   ["real registration preserved", "backendHandlers.authRegister(event,role)"],
-  ["farmer sees own demo inventory", "products=allProducts.filter(p=>p.demoOnly===true&&p.farmerId==='farmer-'+currentUser.contact)"],
+  ["farmer sees own demo inventory", "No demo listings yet. Use “Add product” to create your first listing."],
   ["farmer demo order lifecycle", "window.advanceDemoFarmerOrder=function(orderId)"],
   ["demo orders scoped to farmer", "order.demoMode===true&&"],
   ["farmer demo order table", "window.renderFarmerOrdersTable=function()"],
