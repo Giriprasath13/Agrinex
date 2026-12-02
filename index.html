@@ -4428,8 +4428,95 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
       return backendHandlers.loadFarmerInventory?.()||[];
     }
     if(!currentUser || currentUser.role!=='farmer') return [];
-    if(typeof renderInventory==='function') renderInventory();
-    return products.filter(p=>p.farmerId==='farmer-'+currentUser.contact);
+    const own=products.filter(p=>p.demoOnly===true&&p.farmerId==='farmer-'+currentUser.contact);
+    if(typeof window.renderInventory==='function') window.renderInventory();
+    return own;
+  };
+
+  // In demo mode, a farmer sees and edits only products they created.
+  // The public marketplace still reads the shared local catalogue so customers
+  // can discover the farmer's demo listings after switching roles in this browser.
+  const originalDemoInventoryRenderer=window.renderInventory;
+  window.renderInventory=function(){
+    if(currentUser?.demoMode===true&&currentUser.role==='farmer'){
+      const allProducts=products;
+      products=allProducts.filter(p=>p.demoOnly===true&&p.farmerId==='farmer-'+currentUser.contact);
+      try{
+        return originalDemoInventoryRenderer?.();
+      }finally{
+        products=allProducts;
+      }
+    }
+    return originalDemoInventoryRenderer?.();
+  };
+
+  // Demo orders are shared locally between customer and farmer roles.
+  // Only show a demo farmer orders containing at least one of their listings.
+  window.advanceDemoFarmerOrder=function(orderId){
+    if(currentUser?.demoMode!==true||currentUser.role!=='farmer'){
+      toast('Sign in to the demo farmer account to update demo orders.');
+      return;
+    }
+    const order=orders.find(o=>String(o.id)===String(orderId)&&o.demoMode===true);
+    const ownerId='farmer-'+currentUser.contact;
+    if(!order||(order.orderItems||[]).some(item=>item.farmerId!==ownerId)){
+      toast('This order does not belong to your demo farm.');
+      return;
+    }
+    const states=['Order Placed','Confirmed','Preparing','Picked Up','Out for Delivery','Delivered'];
+    const currentIndex=states.indexOf(order.status);
+    if(currentIndex<0||currentIndex===states.length-1){
+      toast('This demo order has no further status updates.');
+      return;
+    }
+    order.status=states[currentIndex+1];
+    order.eta=order.status==='Delivered'?'Delivered · demo only':'Demo status: '+order.status;
+    persist();
+    notifications.unshift({
+      icon:'📦',
+      title:'Demo order updated',
+      text:order.id+' is now '+order.status+'. This is a browser-only simulation.',
+      unread:true
+    });
+    persistNotifications();
+    renderFarmerOrdersTable();
+    renderFarmer();
+    renderOrders();
+    renderTracking();
+    renderNotifications();
+    toast('Demo order updated: '+order.status);
+  };
+
+  const originalDemoFarmerOrdersRenderer=window.renderFarmerOrdersTable;
+  window.renderFarmerOrdersTable=function(){
+    if(currentUser?.demoMode!==true||currentUser.role!=='farmer'){
+      return originalDemoFarmerOrdersRenderer?.();
+    }
+    const ownerId='farmer-'+currentUser.contact;
+    const ownOrders=orders.filter(order=>
+      order.demoMode===true&&
+      (order.orderItems||[]).some(item=>item.farmerId===ownerId)
+    );
+    const table=$('farmerOrdersTable');
+    if(!table)return;
+    if(!ownOrders.length){
+      table.innerHTML='<tr><td colspan="6" class="small">No demo orders for your farm yet. Add a product, switch to Customer, place a demo order, then sign back in as Farmer.</td></tr>';
+      return;
+    }
+    const nextStatus={'Order Placed':'Confirmed','Confirmed':'Preparing','Preparing':'Picked Up','Picked Up':'Out for Delivery','Out for Delivery':'Delivered'};
+    table.innerHTML=ownOrders.map(order=>{
+      const next=nextStatus[order.status];
+      return '<tr>'+
+        '<td>'+safe(order.id)+'</td>'+
+        '<td>'+safe(order.address?.name||'Demo Customer')+'</td>'+
+        '<td>'+safe(order.items||'Fresh produce')+'</td>'+
+        '<td>₹'+Number(order.total||0).toLocaleString('en-IN')+'</td>'+
+        '<td><span class="status '+(order.status==='Delivered'?'ok':'warn')+'">'+safe(order.status)+'</span></td>'+
+        '<td>'+(next?'<button class="btn btn-light" style="padding:6px 8px;font-size:8px" onclick="advanceDemoFarmerOrder(\''+String(order.id).replace(/\\'/g,'')+'\')">'+
+          (next==='Confirmed'?'Accept':next==='Preparing'?'Prepare':next==='Picked Up'?'Mark picked up':next==='Out for Delivery'?'Dispatch':'Mark delivered')+
+        '</button>':'—')+'</td>'+
+      '</tr>';
+    }).join('');
   };
 
   window.addProduct = async function(){
