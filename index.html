@@ -1853,21 +1853,55 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   async function syncOrders(){if(!token())return; const rows=await api('/api/orders'); orders=rows.map(mapOrder); if(!orders.length)orders=[]; persist(); renderOrders(); renderTracking();}
   async function syncNotifications(){if(!token())return; const rows=await api('/api/notifications'); notifications=rows.map(n=>({id:n.id,icon:n.type==='payment'?'💳':n.type==='order'?'📦':'🔔',title:n.title,text:n.message,unread:!n.read})); persistNotifications(); renderNotifications();}
   async function bootBackend(){
+    if(syncing)return;
+    syncing=true;
     backendReady=false;
     backendStatus();
-    syncing=false;
-    return;
-    if(syncing)return; syncing=true;
+    const localDemo=currentUser?.demoMode===true;
     try{
-      await api('/health'); backendReady=true; backendStatus();
-      if(token()){
-        try{const me=await api('/api/auth/me');currentUser={id:me.id,name:me.name,contact:me.phone,role:me.role,farmerStatus:me.farmer_status||'not_applicable',preferredLanguage:me.preferred_language||'en',farmName:me.farm_name||'',signedInAt:new Date().toISOString()};storage.set('ff_user',currentUser);updateProfileUI();}catch(_){storage.remove('ff_access_token');currentUser=null;storage.remove('ff_user');}
+      await api('/health');
+      backendReady=true;
+      backendStatus();
+
+      // Demo sessions use a browser-local token, not a Supabase access token.
+      // Never send that local marker to /api/auth/me or protected API routes.
+      if(token()&&!localDemo){
+        try{
+          const me=await api('/api/auth/me');
+          currentUser={
+            id:me.id,
+            name:me.name,
+            contact:me.phone,
+            role:me.role,
+            farmerStatus:me.farmer_status||'not_applicable',
+            preferredLanguage:me.preferred_language||'en',
+            farmName:me.farm_name||'',
+            signedInAt:new Date().toISOString()
+          };
+          storage.set('ff_user',currentUser);
+          updateProfileUI();
+        }catch(_){
+          storage.remove('ff_access_token');
+          currentUser=null;
+          storage.remove('ff_user');
+        }
       }
+
+      // Public catalogue sync is safe for guests and local demo accounts.
       await syncProducts();
-      if(token()){await Promise.allSettled([syncCart(),syncAddresses(),syncOrders(),syncNotifications()]);}
+
+      // Only real Supabase sessions may sync private customer/farmer data.
+      if(token()&&!localDemo&&currentUser){
+        await Promise.allSettled([syncCart(),syncAddresses(),syncOrders(),syncNotifications()]);
+      }
       toast('Connected to AgriNex backend');
-    }catch(e){backendReady=false;backendStatus();}
-    finally{syncing=false}
+    }catch(e){
+      backendReady=false;
+      backendStatus();
+      console.warn('[AgriNex] Backend startup/synchronization failed:',e?.message||e);
+    }finally{
+      syncing=false;
+    }
   }
   window.ffBackend={boot:bootBackend,isReady:()=>backendReady,syncProducts,syncCart,syncOrders,syncNotifications,syncAddresses};
 
