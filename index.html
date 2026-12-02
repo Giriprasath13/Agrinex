@@ -4436,18 +4436,35 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   // In demo mode, a farmer sees and edits only products they created.
   // The public marketplace still reads the shared local catalogue so customers
   // can discover the farmer's demo listings after switching roles in this browser.
-  const originalDemoInventoryRenderer=window.renderInventory;
+  // Demo inventory is rendered directly from this farmer's browser-local listings.
+  // Do not call the server-backed inventory wrapper with a DEMO-LOCAL-ONLY token.
   window.renderInventory=function(){
     if(currentUser?.demoMode===true&&currentUser.role==='farmer'){
-      const allProducts=products;
-      products=allProducts.filter(p=>p.demoOnly===true&&p.farmerId==='farmer-'+currentUser.contact);
-      try{
-        return originalDemoInventoryRenderer?.();
-      }finally{
-        products=allProducts;
+      const own=products.filter(p=>p.demoOnly===true&&p.farmerId==='farmer-'+currentUser.contact);
+      const table=$('inventoryTable');
+      if(!table)return;
+      if(!own.length){
+        table.innerHTML='<tr><td colspan="6" class="small">No demo listings yet. Use “Add product” to create your first listing. It will be visible to the customer demo account in this browser.</td></tr>';
+        return;
       }
+      table.innerHTML=own.map(p=>{
+        const status=p.stock<=0?'Out of stock':p.stock<=20?'Low stock':'Active';
+        const statusClass=p.stock<=0?'bad':p.stock<=20?'warn':'ok';
+        return '<tr>'+
+          '<td>🌱 '+safe(p.name)+'<br><small>'+safe(p.category||'Produce')+'</small></td>'+
+          '<td>₹'+Number(p.price||0).toLocaleString('en-IN')+'/'+safe(p.unit||'kg')+'</td>'+
+          '<td>'+Number(p.stock||0)+'</td>'+
+          '<td><span class="status '+statusClass+'">'+status+'</span></td>'+
+          '<td>₹'+(Number(p.price||0)*Number(p.stock||0)).toLocaleString('en-IN')+'</td>'+
+          '<td><button class="btn btn-light" style="padding:6px 8px;font-size:8px" onclick="restockById(\''+String(p.id).replace(/\\'/g,'')+'\')">+10 stock</button> '+
+          '<button class="btn btn-soft" style="padding:6px 8px;font-size:8px" onclick="editProductById(\''+String(p.id).replace(/\\'/g,'')+'\')">Edit</button> '+
+          '<button class="btn btn-danger" style="padding:6px 8px;font-size:8px" onclick="deleteProductById(\''+String(p.id).replace(/\\'/g,'')+'\')">Delete</button></td>'+
+        '</tr>';
+      }).join('');
+      return;
     }
-    return originalDemoInventoryRenderer?.();
+    // Keep the existing real-account inventory path unchanged.
+    return backendHandlers.loadFarmerInventory?.()||[];
   };
 
   // Demo orders are shared locally between customer and farmer roles.
