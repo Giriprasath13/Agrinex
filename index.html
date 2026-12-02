@@ -3442,6 +3442,7 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
       }
       return;
     }
+    window.ffLastOrderIsDemo=false;
     if(!address?.id){checkoutStep=2;renderCheckout();toast('Choose or save a delivery address first.');return;}
     const items=cart.map(c=>({product_id:c.serverId||String(c.id||'').replace(/^api-/,''),quantity:Number(c.qty)}));
     if(items.some(x=>!x.product_id||!Number.isFinite(x.quantity)||x.quantity<=0)){toast('Your cart contains an invalid product. Refresh the cart and try again.');return;}
