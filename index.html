@@ -3992,6 +3992,8 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   const ACCOUNTS_KEY = 'ff_demo_accounts';
   const DEMO_MODE_KEY = 'ff_demo_mode';
   const pending = { customer:null, farmer:null };
+  const DEMO_SHARED_PHONE = '9999999999';
+  const DEMO_SHARED_PASSWORD = 'AgriNexDemo@123';
   const $ = (id) => document.getElementById(id);
 
   function accounts(){
@@ -4003,38 +4005,35 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   // Preloaded local-only demo accounts for the project walkthrough.
   // Credentials are represented as salted SHA-256 digests, never stored as plaintext.
   function seedDemoAccounts(){
-    const seedVersion = 'agrinex-demo-accounts-v1';
+    const seedVersion = 'agrinex-demo-accounts-v2';
     if(storage.get('ff_demo_seed_version','') === seedVersion) return;
 
     const seeded = [
       {
         id:'demo-customer-giriprasath',
         name:'Giriprasath',
-        phone:'9988776655',
+        phone:DEMO_SHARED_PHONE,
         role:'customer',
         farmName:'',
         passwordSalt:'agrinex-demo-customer-2026',
-        passwordDigest:'d4c25d4d414ad21fe976ff030c82174cf5ce07b1263dee68dfdde72015c9c696',
+        passwordDigest:'05adff0013dafe9a46b7026a8fb8d89911fb2a4a153ef92e825fc7e0576cb29f',
         createdAt:'2026-11-24T00:00:00.000Z'
       },
       {
         id:'demo-farmer-dharshan',
         name:'Dharshan',
-        phone:'9977886655',
+        phone:DEMO_SHARED_PHONE,
         role:'farmer',
         farmName:'dharshan farms',
         passwordSalt:'agrinex-demo-farmer-2026',
-        passwordDigest:'4caad21b944f810b60b4b097cc329fb0d83b398ad6ae2289681740aebb99a6b0',
+        passwordDigest:'a6d13ca1fd0f5fb9dd9b9c96902e5d415cb49e0dd65f808bd145c69bb92f2bc7',
         createdAt:'2026-11-24T00:00:00.000Z'
       }
     ];
 
-    const rows = accounts();
-    for(const account of seeded){
-      const index = rows.findIndex(item => item.phone === account.phone);
-      if(index >= 0) rows[index] = account;
-      else rows.push(account);
-    }
+    const seededIds = new Set(seeded.map(account => account.id));
+    const rows = accounts().filter(account => !seededIds.has(account.id));
+    rows.push(...seeded);
     saveAccounts(rows);
     storage.set('ff_demo_seed_version',seedVersion);
   }
@@ -4344,24 +4343,34 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
     storage.set(DEMO_MODE_KEY,true);
   }
 
-  // Show the preloaded test account labels on both role screens.
+  // Show the same preloaded demo login on both role screens.
   [
-    {
-      role:'customer',
-      message:'Preloaded demo account: Giriprasath · 9988776655'
-    },
-    {
-      role:'farmer',
-      message:'Preloaded demo account: Dharshan · 9977886655 · dharshan farms'
-    }
+    { role:'customer', message:'Shared demo login: ' + DEMO_SHARED_PHONE },
+    { role:'farmer', message:'Shared demo login: ' + DEMO_SHARED_PHONE }
   ].forEach(item => {
     const view = $(item.role === 'customer' ? 'customerAuthPage' : 'farmerAuthPage');
     if(!view || view.querySelector('.ff-preloaded-demo-account')) return;
     const note = document.createElement('div');
     note.className = 'ff-demo-banner ff-preloaded-demo-account';
-    note.textContent = item.message + ' — sign in with the demo credentials supplied for this walkthrough.';
+    note.textContent = item.message + ' — focus either sign-in field to autofill the mobile number and password.';
     const loginForm = view.querySelector('#' + item.role + 'LoginForm');
     if(loginForm) view.insertBefore(note,loginForm);
+  });
+
+  // Autofill the demo credentials only when the user focuses a sign-in field
+  // and both fields are still empty. Never overwrite credentials they started typing.
+  ['customer','farmer'].forEach(role => {
+    const prefix = role === 'customer' ? 'customer' : 'farmer';
+    const phoneInput = $(prefix + 'LoginPhone');
+    const passwordInput = $(prefix + 'LoginPassword');
+    const fillDemoCredentials = () => {
+      if(!phoneInput || !passwordInput) return;
+      if(phoneInput.value.trim() || passwordInput.value) return;
+      phoneInput.value = DEMO_SHARED_PHONE;
+      passwordInput.value = DEMO_SHARED_PASSWORD;
+    };
+    phoneInput?.addEventListener('focus', fillDemoCredentials);
+    passwordInput?.addEventListener('focus', fillDemoCredentials);
   });
 
   // Replace misleading server/SMS instructions with explicit demo-mode notices.
