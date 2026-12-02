@@ -2270,16 +2270,6 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
     }
     oldFarmerTable();
   };
-  const oldInventory=window.renderInventory;
-  window.renderInventory=async function(){
-    if(currentUser?.role==='farmer'&&token?.()){
-      try{const rows=await ffApi.api('/api/inventory');$('inventoryTable').innerHTML=rows.map(p=>`<tr><td>🌱 ${safe(p.name)}</td><td>₹${p.price}/${safe(p.unit)}</td><td>${p.stock}</td><td><span class="status ${p.stock===0?'bad':p.stock<=20?'warn':'ok'}">${p.stock===0?'Out of stock':p.stock<=20?'Low stock':'Active'}</span></td><td>₹${Math.max(1,p.price*0.91-2).toFixed(0)}</td><td><button class="btn btn-light" style="padding:6px 8px;font-size:8px" onclick="backendRestock(${p.id},${Number(p.stock)+10})">+10</button><button class="btn btn-soft" style="padding:6px 8px;font-size:8px" onclick="backendSetStock(${p.id},${p.stock})">Set stock</button></td></tr>`).join('');return}catch(_){ }
-    }
-    oldInventory();
-  };
-  window.backendSetStock=async function(id,current){const v=prompt('New stock quantity',String(current));if(v===null)return;const n=Number(v);if(!Number.isFinite(n)||n<0){toast('Invalid stock');return}try{await ffApi.api('/api/inventory/'+id+'/stock',{method:'PATCH',body:JSON.stringify({stock:n})});await Promise.allSettled([ffBackend.syncProducts()]);renderInventory();toast('Inventory updated') }catch(e){toast(e.message||'Inventory update failed')}};
-  window.backendRestock=async function(id,n){try{await ffApi.api('/api/inventory/'+id+'/stock',{method:'PATCH',body:JSON.stringify({stock:n})});await Promise.allSettled([ffBackend.syncProducts()]);renderInventory();toast('Stock increased')}catch(e){toast(e.message||'Inventory update failed')}};
-
   // Clearer, controllable voice input + speech output.
   let ffActiveRecognition=null;
   let ffSpeaking=false;
