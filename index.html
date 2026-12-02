@@ -1853,21 +1853,38 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   async function syncOrders(){if(!token())return; const rows=await api('/api/orders'); orders=rows.map(mapOrder); if(!orders.length)orders=[]; persist(); renderOrders(); renderTracking();}
   async function syncNotifications(){if(!token())return; const rows=await api('/api/notifications'); notifications=rows.map(n=>({id:n.id,icon:n.type==='payment'?'💳':n.type==='order'?'📦':'🔔',title:n.title,text:n.message,unread:!n.read})); persistNotifications(); renderNotifications();}
   async function bootBackend(){
+    if(syncing)return {demoMode:false,backendConnected:backendReady};
+    syncing=true;
     backendReady=false;
     backendStatus();
-    syncing=false;
-    return;
-    if(syncing)return; syncing=true;
     try{
-      await api('/health'); backendReady=true; backendStatus();
+      await api('/health');
+      backendReady=true;
+      backendStatus();
       if(token()){
-        try{const me=await api('/api/auth/me');currentUser={id:me.id,name:me.name,contact:me.phone,role:me.role,farmerStatus:me.farmer_status||'not_applicable',preferredLanguage:me.preferred_language||'en',farmName:me.farm_name||'',signedInAt:new Date().toISOString()};storage.set('ff_user',currentUser);updateProfileUI();}catch(_){storage.remove('ff_access_token');currentUser=null;storage.remove('ff_user');}
+        try{
+          const me=await api('/api/auth/me');
+          currentUser={id:me.id,name:me.name,contact:me.phone,role:me.role,farmerStatus:me.farmer_status||'not_applicable',preferredLanguage:me.preferred_language||'en',farmName:me.farm_name||'',signedInAt:new Date().toISOString()};
+          storage.set('ff_user',currentUser);
+          updateProfileUI();
+        }catch(_){
+          storage.remove('ff_access_token');
+          currentUser=null;
+          storage.remove('ff_user');
+        }
       }
       await syncProducts();
       if(token()){await Promise.allSettled([syncCart(),syncAddresses(),syncOrders(),syncNotifications()]);}
       toast('Connected to AgriNex backend');
-    }catch(e){backendReady=false;backendStatus();}
-    finally{syncing=false}
+      return {demoMode:false,backendConnected:true};
+    }catch(e){
+      backendReady=false;
+      backendStatus();
+      console.warn('[AgriNex] Backend startup failed:',e?.message||e);
+      return {demoMode:false,backendConnected:false,error:e?.message||'Backend unavailable'};
+    }finally{
+      syncing=false;
+    }
   }
   window.ffBackend={boot:bootBackend,isReady:()=>backendReady,syncProducts,syncCart,syncOrders,syncNotifications,syncAddresses};
 
@@ -3991,6 +4008,35 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
 
   const ACCOUNTS_KEY = 'ff_demo_accounts';
   const DEMO_MODE_KEY = 'ff_demo_mode';
+  const DEMO_MODE_VERSION_KEY = 'ff_demo_mode_version';
+  const DEMO_MODE_VERSION = 1;
+  const requestedMode = new URLSearchParams(window.location.search).get('demo');
+
+  // Older builds forced demo mode on for every visitor. Reset that legacy default
+  // once, then keep demo mode strictly opt-in through ?demo=1 / ?demo=0.
+  if(storage.get(DEMO_MODE_VERSION_KEY,0)!==DEMO_MODE_VERSION){
+    storage.remove(DEMO_MODE_KEY);
+    storage.set(DEMO_MODE_VERSION_KEY,DEMO_MODE_VERSION);
+  }
+  if(requestedMode==='1')storage.set(DEMO_MODE_KEY,true);
+  else if(requestedMode==='0')storage.remove(DEMO_MODE_KEY);
+
+  const demoModeEnabled = storage.get(DEMO_MODE_KEY,false)===true;
+  if(!demoModeEnabled){
+    const savedUser=storage.get('ff_user',null);
+    const savedToken=storage.get('ff_access_token','');
+    if(savedUser?.demoMode||String(savedToken).startsWith('DEMO-LOCAL-ONLY-')){
+      storage.remove('ff_access_token');
+      storage.set('ff_user',null);
+      currentUser=null;
+      if(typeof loadState==='function')loadState();
+      if(typeof updateProfileUI==='function')updateProfileUI(true);
+    }
+    window.ffDemoAuth={enabled:false,accounts:()=>[]};
+    return;
+  }
+  storage.set(DEMO_MODE_KEY,true);
+
   const pending = { customer:null, farmer:null };
   const $ = (id) => document.getElementById(id);
 
