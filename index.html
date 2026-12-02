@@ -3370,9 +3370,13 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
   };
 
   window.useDemoAddress=function(){
-    if(currentUser?.demoMode!==true||currentUser?.role!=='customer'){
-      toast('Sign in with the customer demo account to use the sample address.');return;
+    // The button is rendered only for a local demo session. Validate the session,
+    // but do not block it because an older saved profile uses a legacy role label.
+    if(currentUser?.demoMode!==true){
+      toast('Please sign in with the customer demo account first.');
+      return;
     }
+    if(!Array.isArray(addresses)) addresses=[];
     const sample={
       id:'demo-address-local',
       label:'Demo sample address',
@@ -3385,13 +3389,18 @@ window.addEventListener('storage',e=>{if(e.key==='ff_products'){try{const next=J
       pin:'641001',
       demo:true
     };
-    const existing=addresses.findIndex(a=>a.demo===true);
-    if(existing>=0)addresses[existing]=sample;
+    const existing=addresses.findIndex(a=>a&&a.demo===true);
+    if(existing>=0) addresses[existing]=sample;
     else addresses.push(sample);
-    selectedAddress=addresses.findIndex(a=>a.demo===true);
-    persist();
-    renderCheckout();
-    toast('Sample demo address added. It is saved only in this browser.');
+    selectedAddress=addresses.findIndex(a=>a&&a.id==='demo-address-local');
+    try{
+      persist();
+      renderCheckout();
+      toast('Sample address selected. You can continue to payment.');
+    }catch(error){
+      toast('Could not save the sample address in this browser. Check browser storage settings.');
+      console.error('AgriNex demo address save failed:',error);
+    }
   };
 
   async function loadRazorpayCheckoutScript(){
