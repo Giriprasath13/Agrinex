@@ -1442,7 +1442,7 @@ async def get_farmer_summary(authorization: str | None = Header(default=None)):
     )
     orders = await supabase_request(
         "GET", "/rest/v1/agrinex_orders", access_token=token,
-        params={"select": "id,status,total,created_at", "farmer_id": f"eq.{profile['id']}", "limit": "500"},
+        params={"select": "id,status,total,created_at,payment_method,payment_status", "farmer_id": f"eq.{profile['id']}", "limit": "500"},
     )
     fulfilment_orders = [
         o for o in (orders or [])
