@@ -1,7 +1,8 @@
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
+import index
 from fastapi.testclient import TestClient
 from fastapi import HTTPException
 
@@ -136,6 +137,55 @@ class MarketplaceApiContractTests(unittest.TestCase):
         }):
             self.assertTrue(_verify_razorpay_checkout_signature(order_id, payment_id, expected))
             self.assertFalse(_verify_razorpay_checkout_signature(order_id, payment_id, "0" * 64))
+
+    def test_farmer_summary_counts_cod_and_captured_orders(self):
+        products = [{"id": "product-1", "stock": 12, "status": "active"}]
+        orders = [
+            {
+                "id": "order-pending",
+                "status": "confirmed",
+                "total": 120,
+                "payment_method": "cash_on_delivery",
+                "payment_status": "pending",
+            },
+            {
+                "id": "order-delivered",
+                "status": "delivered",
+                "total": 450.50,
+                "payment_method": "razorpay",
+                "payment_status": "captured",
+            },
+            {
+                "id": "order-unpaid",
+                "status": "pending_acceptance",
+                "total": 90,
+                "payment_method": "razorpay",
+                "payment_status": "created",
+            },
+        ]
+        with patch(
+            "index._profile_from_header",
+            new_callable=AsyncMock,
+            return_value=("test-token", {"id": "farmer-1", "farmer_status": "approved"}),
+        ), patch(
+            "index.supabase_request",
+            new_callable=AsyncMock,
+            side_effect=[products, orders],
+        ) as supabase_mock:
+            response = self.client.get(
+                "/api/farmer/summary",
+                headers={"Authorization": "Bearer test-token"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["pending_order_count"], 1)
+        self.assertEqual(body["completed_order_count"], 1)
+        self.assertEqual(body["completed_order_value"], 450.5)
+
+        order_query = supabase_mock.await_args_list[1].kwargs["params"]
+        self.assertIn("payment_method", order_query["select"])
+        self.assertIn("payment_status", order_query["select"])
 
     def test_provider_and_consent_routes_require_authentication(self):
         response = self.client.patch(
